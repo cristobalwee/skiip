@@ -329,8 +329,8 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
   .other { font-size: 13px; }
 }
 @media (max-width: 580px) {
-  .scene img { width: max(1300px, 180svh); top: calc(50% - 150px); left: 62%; }
-  .scene::after { background: linear-gradient(180deg, transparent 32%, #e6f0fcde 66%, #dbe9f9a6); }
+  .scene img { width: min(400vw, 180svh); top: calc(50% - 150px); left: 62%; }
+  .scene::after { background: linear-gradient(180deg, transparent 32%, #e6f0fcde 66%, #dbe9f9 86%); }
   .intro { padding-top: 185px; margin-bottom: 28px; }
   h1 { font-size: clamp(42px, 12.6vw, 62px); }
   .intro p { max-width: 280px; }
@@ -364,6 +364,23 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
   [data-menu] { padding-inline: 5px; }
   .views button { width: 68px; }
   .views svg { display: none; }
+}
+@media (max-width: 580px) and (max-height: 735px) {
+  nav { padding-top: 14px; }
+  .scene img { width: max(850px, 144svh); top: calc(50% - 155px); }
+  .scene::after { background: linear-gradient(transparent 28%, #dbe9f9 72%); }
+  .intro { padding-top: 130px; margin-bottom: 18px; }
+  h1 { font-size: clamp(40px, 12vw, 46px); }
+  .intro p { margin-top: 10px; }
+  header .wrap { padding-bottom: 16px; }
+  [data-menu] { padding-block: 5px; }
+}
+@media (min-width: 761px) and (max-height: 470px) {
+  nav { padding-top: 12px; }
+  .intro { padding-top: 16px; margin-bottom: 20px; }
+  h1 { font-size: 46px; }
+  .intro p { margin-top: 12px; max-width: none; }
+  header .wrap { padding-bottom: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
