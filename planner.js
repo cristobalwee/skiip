@@ -76,7 +76,8 @@
     return clamp(Math.round(28 + weekend * marketScale + holiday + early + late + pow), 5, 100);
   }
 
-  const month = t => new Date(t).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const month = t => monthFormat.format(t);
   const windows = [...new Set(FRIDAYS.map(f => month(f + DAY)))];
   const lengths = { 2: "Sat – Sun", 3: "Fri – Sun", sat: "Saturday only", sun: "Sunday only", fri: "Friday only" };
   const offsets = { 2: [1, 2], 3: [0, 1, 2], fri: [0], sat: [1], sun: [2] };
@@ -118,15 +119,14 @@
     if (start === end) return fmtDay(start);
     return fmtDay(start) + " – " + (month(start) === month(end) ? new Date(end).getUTCDate() : fmtDay(end));
   }
+  const limitFor = (r, p) => r.passes[p] === "u" ? Infinity : r.passes[p] || 0;
   function access(r, days) {
-    const passes = state.passes.filter(p => r.passes[p] != null);
-    const allowed = passes.filter(p => !BLACKOUTS[p]?.some(([from, to]) => days.some(t => inRange(t, from, to))));
-    const limit = p => r.passes[p] === "u" ? Infinity : r.passes[p];
-    const pass = allowed.sort((a, b) => limit(b) - limit(a))[0];
-    if (!passes.length) return "Not on your selected pass";
-    if (!pass) return "Pass blackout";
-    if (limit(pass) < days.length) return "Exceeds pass limit";
-    return "";
+    const allowed = state.passes.filter(p => r.passes[p] &&
+      !BLACKOUTS[p]?.some(([from, to]) => days.some(t => inRange(t, from, to))));
+    const pass = allowed.sort((a, b) => limitFor(r, b) - limitFor(r, a))[0];
+    if (!pass) return { blocked: onPass(r) ? "Pass blackout" : "Not on your selected pass" };
+    if (limitFor(r, pass) < days.length) return { blocked: "Exceeds pass limit" };
+    return { coverage: `${PASSES[pass]} · ${r.passes[pass] === "u" ? "Unlimited" : `${r.passes[pass]} days`}` };
   }
   function evaluate(r, f, n = state.trip) {
     const dates = tripDates(f, n);
@@ -141,7 +141,7 @@
     const spring = f >= ut("2027-03-26") ? 0.9 : 1;
     const snow = spring * (0.75 * Math.min(powder / 0.5, 1) + 0.25 * Math.min(base / 50, 1));
     const score = Math.round(60 * snow + 40 * quiet);
-    return { r, f, n, days, powder, base, quiet, score, blocked: access(r, dates), key: `${r.id}-${f}-${n}` };
+    return { r, f, n, days, powder, base, quiet, score, ...access(r, dates), key: `${r.id}-${f}-${n}` };
   }
 
   const fields = [
@@ -277,7 +277,8 @@
   let view = "cards";
   let currentMonth;
   let rows;
-  let limit = 6;
+  const pageSize = 6;
+  let picks;
   const metric = () => el("sortBy").value;
   const compare = (a, b) => b[metric()] - a[metric()] || b.score - a.score || a.f - b.f;
   const saved = c => state.plan.some(p => p.r === c.r.id && p.f === c.f && p.n === c.n);
@@ -293,7 +294,7 @@
       const ranked = all.filter(c => !c.blocked).sort(compare);
       return { r, all, ranked };
     });
-    limit = 6;
+    picks = rows.flatMap(row => row.ranked.slice(0, 1)).sort(compare);
     if (!dates.some(f => month(f + DAY) === currentMonth)) currentMonth = month(dates[0] + DAY);
     render();
     persist();
@@ -321,7 +322,6 @@
     </article>`;
   }
   function render() {
-    const picks = rows.flatMap(row => row.ranked.slice(0, 1)).sort(compare);
     const cards = view === "cards";
     el("heading").textContent = cards ? "Top picks" : "Calendar";
     el("order").textContent = el("sortBy").selectedOptions[0].text;
@@ -333,8 +333,8 @@
         ? "Your pass doesn’t cover this many days. Try a shorter trip." : "No available weekends. Try different dates or a shorter trip.";
       el("matches").innerHTML = `<div class="empty">${message}<button id="reset">Reset filters</button></div>`;
     } else if (cards) {
-      el("matches").innerHTML = `<div class="cards">${picks.slice(0, limit).map(card).join("")}</div>
-        ${picks.length > limit ? `<button id="more">Show more resorts ${icon("down")}</button>` : ""}`;
+      el("matches").innerHTML = `<div class="cards">${picks.slice(0, pageSize).map(card).join("")}</div>
+        ${picks.length > pageSize ? `<button id="more">Show more resorts ${icon("down")}</button>` : ""}`;
     } else renderCalendar();
   }
 
@@ -373,10 +373,6 @@
       </table></div></div>`;
   }
 
-  function accessText(r) {
-    return state.passes.filter(p => r.passes[p]).map(p =>
-      `${PASSES[p]} · ${r.passes[p] === "u" ? "Unlimited" : `${r.passes[p]} days`}`).join(" / ");
-  }
   function showDetail(c) {
     const box = el("detail");
     const { r, days } = c;
@@ -388,7 +384,7 @@
       ${closeButton}
       <p class="sub">${STATES[r.state]} · ${label(c.f, c.n)}, ${new Date(days[0].t).getUTCFullYear()}</p>
       <h2 id="detail-title">${esc(r.name)}</h2>
-      <p>${c.blocked || accessText(r)}${holiday ? ` · ${holiday.tag}` : ""}</p>
+      <p>${c.blocked || c.coverage}${holiday ? ` · ${holiday.tag}` : ""}</p>
       ${alternatives.length > 1 ? `<label class="other">Compare dates <select id="other">
         ${alternatives.map(t => `<option value="${t.key}" ${t.key === c.key ? "selected" : ""}>${label(t.f)} · ${t.score}/100</option>`).join("")}
       </select></label>` : ""}
@@ -402,7 +398,7 @@
           ${forecast ? row("High / low", d => d.fc ? `${d.fc.hi}° / ${d.fc.lo}°F` : "—") : ""}
         </tbody>
       </table>
-      <p class="source">${forecast ? `Open-Meteo forecast as of ${fmtDay(GEN)}, 2026` : "20-year snow history"} · SNOTEL ${esc(r.station.name)} (${r.station.km} km away). Crowds and pass access are estimates. <a href="${r.site}" target="_blank" rel="noopener">Check resort ↗</a></p>
+      <p class="source">${forecast ? `Open-Meteo forecast as of ${el("asof").textContent}` : "20-year snow history"} · SNOTEL ${esc(r.station.name)} (${r.station.km} km away). Crowds and pass access are estimates. <a href="${r.site}" target="_blank" rel="noopener">Check resort ↗</a></p>
       <button class="primary" data-save="${c.key}" ${c.blocked && !saved(c) ? "disabled" : ""}>${icon("bookmark")}${saved(c) ? "Remove from saved" : "Save dates"}</button>
     </div>`;
     if (!box.open) box.showModal();
@@ -427,8 +423,9 @@
       ${Object.entries(counts).map(([id, dates]) => {
         const days = dates.size;
         const r = byId.get(id);
-        const cap = Math.max(0, ...state.passes.map(p => r.passes[p] === "u" ? Infinity : r.passes[p] || 0));
-        return `<p class="usage">${esc(r.name)}<span>${days} ${days === 1 ? "day" : "days"} · ${!cap ? "Off pass" : cap === Infinity ? "Unlimited" : `${cap} allowed`}</span></p>`;
+        const cap = Math.max(0, ...state.passes.map(p => limitFor(r, p)));
+        const allowance = !cap ? "Off pass" : cap === Infinity ? "Unlimited" : days > cap ? `Over ${cap}-day limit` : `${cap} allowed`;
+        return `<p class="usage${days > cap ? " over" : ""}">${esc(r.name)}<span>${days} ${days === 1 ? "day" : "days"} · ${allowance}</span></p>`;
       }).join("")}</div>`;
     if (!list.open) list.showModal();
   }
@@ -487,11 +484,11 @@
       const next = document.querySelector(`[data-step="${d.step}"]:enabled`) || document.querySelector("[data-step]:enabled");
       next.focus({ preventScroll: true });
     } else if (b.id === "more") {
-      limit += 6;
-      const picks = rows.flatMap(row => row.ranked.slice(0, 1)).sort(compare);
-      document.querySelector(".cards").insertAdjacentHTML("beforeend", picks.slice(limit - 6, limit).map(card).join(""));
-      if (limit >= picks.length) b.remove();
-      document.querySelectorAll(".pick")[limit - 6].focus({ preventScroll: true });
+      const cards = document.querySelector(".cards");
+      const start = cards.children.length;
+      cards.insertAdjacentHTML("beforeend", picks.slice(start, start + pageSize).map(card).join(""));
+      if (cards.children.length === picks.length) b.remove();
+      cards.children[start].querySelector(".pick").focus({ preventScroll: true });
     } else if (b.id === "reset") {
       if (!state.passes.length) state.passes = ["ikon"];
       Object.assign(state, { regions: [], off: [], when: "", trip: 2 });
