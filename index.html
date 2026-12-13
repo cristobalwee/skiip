@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>skiip</title>
+<meta name="claude:search" content="skiip is a ski trip planner for people who already hold a season pass such as Ikon or Epic. You choose your passes, regions, home airport and how many friends are coming, and it ranks every remaining weekend of the season at each resort by snow history, crowds, forecast and friend ticket prices. It has a black and white photo hero, a season calendar grid with a detail panel, and a list of saved trips with pass days used.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+<style>
+:root {
+  --paper: #f1f2f2;
+  --surface: #ffffff;
+  --ink: #0d1114;
+  --ink-2: #465058;
+  --ink-3: #6f7982;
+  --line: #dcdfe1;
+  --line-2: #c2c7cb;
+  --blue: #1b3ad1;
+  --inv: #0d1114;
+  --on-inv: #f1f2f2;
+  --on-inv-2: #a3adb5;
+  --inv-line: #2a3138;
+  --r0: #e8eaed;
+  --r1: #cdd5ef;
+  --r2: #a2b1ea;
+  --r3: #6a82e2;
+  --r4: #2f4fd6;
+  --r5: #13249a;
+  --rt-a: #0d1114;
+  --rt-b: #ffffff;
+  --rt-c: #ffffff;
+  --hatch: #c3c8cc;
+  --good: #0f6e48;
+  --alert: #b3261e;
+  --hero-ink: #0d1114;
+  --hero-light: #ffffff;
+  --hero-ground: #c9cccf;
+  --shadow: 0 1px 2px rgba(13, 17, 20, 0.06), 0 22px 44px -22px rgba(13, 17, 20, 0.32);
+  --font: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --rad: 6px;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0c0f12; --surface: #14181c; --ink: #eef0f1; --ink-2: #b1bac1; --ink-3: #87919a; --line: #262c32; --line-2: #39414a;
+    --blue: #7f95ff; --inv: #eef0f1; --on-inv: #0c0f12; --on-inv-2: #4d5760; --inv-line: #cfd4d8;
+    --r0: #1a1f25; --r1: #1c2552; --r2: #24348c; --r3: #3350cf; --r4: #7089ff; --r5: #c5cfff;
+    --rt-a: #eef0f1; --rt-b: #ffffff; --rt-c: #0c0f12;
+    --hatch: #333b44; --good: #46c78f; --alert: #ff8a7d;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 22px 44px -22px rgba(0, 0, 0, 0.8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0c0f12; --surface: #14181c; --ink: #eef0f1; --ink-2: #b1bac1; --ink-3: #87919a; --line: #262c32; --line-2: #39414a;
+  --blue: #7f95ff; --inv: #eef0f1; --on-inv: #0c0f12; --on-inv-2: #4d5760; --inv-line: #cfd4d8;
+  --r0: #1a1f25; --r1: #1c2552; --r2: #24348c; --r3: #3350cf; --r4: #7089ff; --r5: #c5cfff;
+  --rt-a: #eef0f1; --rt-b: #ffffff; --rt-c: #0c0f12;
+  --hatch: #333b44; --good: #46c78f; --alert: #ff8a7d;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 22px 44px -22px rgba(0, 0, 0, 0.8);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 15.5px;
+  font-weight: 450;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+[hidden] { display: none !important; }
+img { max-width: 100%; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.wrap {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.num { font-variant-numeric: tabular-nums; }
+.wide { font-stretch: 125%; font-weight: 800; letter-spacing: -0.035em; }
+.lbl { font-size: 12.5px; font-weight: 600; color: var(--ink-3); margin: 0; }
+
+.hero {
+  position: relative;
+  background: var(--hero-ground);
+  color: var(--hero-ink);
+  display: flex;
+  min-height: clamp(520px, 76vh, 780px);
+}
+.hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 30%; }
+.hero-scrim {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(to top right, rgba(8, 11, 14, 0.82) 0%, rgba(8, 11, 14, 0.5) 40%, rgba(8, 11, 14, 0) 66%),
+    linear-gradient(to top, rgba(8, 11, 14, 0.4) 0%, rgba(8, 11, 14, 0) 34%);
+}
+.hero-in { position: relative; width: 100%; display: flex; flex-direction: column; padding-block: 22px 96px; }
+.nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font-size: 25px; line-height: 1; }
+.brand svg { width: 26px; height: 26px; flex: none; }
+.nav-r { display: flex; align-items: center; gap: 18px; font-size: 13.5px; font-weight: 600; }
+.nav-note { opacity: 0.72; }
+.nav-link {
+  display: inline-flex; align-items: center; gap: 8px; text-decoration: none; padding: 8px 12px;
+  border: 1.5px solid var(--hero-ink); border-radius: var(--rad); transition: background 0.16s ease, color 0.16s ease;
+}
+.nav-link:hover { background: var(--hero-ink); color: var(--hero-light); }
+.count { font-variant-numeric: tabular-nums; }
+.hero-copy { margin-top: auto; color: var(--hero-light); display: grid; gap: 18px; max-width: 760px; }
+.hero-copy h1 {
+  margin: 0; font-size: clamp(44px, 7.4vw, 112px); line-height: 0.9; font-stretch: 125%; font-weight: 800; letter-spacing: -0.045em;
+}
+.hero-copy h1 span { display: block; animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.hero-copy h1 span:nth-child(2) { animation-delay: 0.07s; }
+.hero-copy p { margin: 0; font-size: clamp(16px, 1.5vw, 19px); line-height: 1.45; max-width: 46ch; color: rgba(255, 255, 255, 0.88); animation: rise 0.7s 0.14s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.credit { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 62px; margin: 0; font-size: 12px; color: rgba(255, 255, 255, 0.78); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+@keyframes rise { from { transform: translateY(18px); opacity: 0.001; } to { transform: none; opacity: 1; } }
+
+.tripbar { position: relative; margin-top: -48px; z-index: 3; animation: rise 0.7s 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.bar-grid {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.25fr) minmax(0, 1.3fr) auto auto auto;
+  gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow);
+}
+.seg { background: var(--surface); padding: 14px 18px; display: grid; gap: 4px; align-content: center; min-width: 0; text-align: left; border: 0; }
+button.seg { transition: background 0.16s ease; }
+button.seg:hover, button.seg[aria-expanded="true"] { background: var(--r0); }
+.seg .val { font-size: 16px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.seg .val::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: translateY(-2px) rotate(45deg); flex: none; transition: transform 0.16s ease; }
+.seg[aria-expanded="true"] .val::after { transform: translateY(2px) rotate(225deg); }
+.seg .val span { overflow: hidden; text-overflow: ellipsis; }
+.seg select {
+  appearance: none; -webkit-appearance: none; border: 0; background: transparent; padding: 0 20px 0 0; margin: 0; width: 100%;
+  font-size: 16px; font-weight: 650; text-overflow: ellipsis; cursor: pointer;
+}
+.selwrap { position: relative; display: block; }
+.selwrap::after { content: ""; position: absolute; right: 1px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.mini-seg, .stepper { justify-self: start; }
+.mini-seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--rad); padding: 2px; gap: 2px; }
+.mini-seg button { border: 0; background: transparent; border-radius: 4px; padding: 4px 10px; font-size: 14px; font-weight: 650; white-space: nowrap; transition: background 0.16s ease, color 0.16s ease; }
+.mini-seg button[aria-pressed="true"] { background: var(--inv); color: var(--on-inv); }
+.stepper { display: inline-flex; align-items: center; gap: 4px; }
+.stepper button { width: 30px; height: 30px; border-radius: var(--rad); border: 1px solid var(--line-2); background: transparent; font-size: 17px; font-weight: 600; line-height: 1; transition: background 0.16s ease, transform 0.1s ease; }
+.stepper button:hover { background: var(--r0); }
+.stepper button:active { transform: scale(0.92); }
+.stepper output { min-width: 30px; text-align: center; font-weight: 700; font-size: 16px; }
+.seg-cta { background: var(--inv); color: var(--on-inv); text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 24px; font-weight: 700; font-size: 15.5px; white-space: nowrap; transition: opacity 0.16s ease; }
+.seg-cta:hover { opacity: 0.88; }
+.pop {
+  position: absolute; top: calc(100% + 8px); left: 0; width: min(340px, 100%); z-index: 4;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 8px;
+  visibility: hidden; opacity: 0; transform: translateY(-6px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s 0.16s;
+}
+.pop[data-open="true"] { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+.opt { display: grid; grid-template-columns: 20px 1fr; gap: 2px 10px; align-items: center; padding: 9px 10px; border-radius: var(--rad); cursor: pointer; }
+.opt:hover { background: var(--r0); }
+.opt input { width: 17px; height: 17px; margin: 0; accent-color: var(--blue); }
+.opt b { font-weight: 650; }
+.opt small { grid-column: 2; color: var(--ink-3); font-size: 13px; }
+
+main { padding-block: 0 72px; }
+.section { padding-block: 64px 0; display: grid; gap: 24px; }
+.sec-head { display: flex; justify-content: space-between; align-items: end; gap: 16px 32px; flex-wrap: wrap; }
+.sec-head h2 { margin: 0; font-size: clamp(28px, 3.3vw, 46px); line-height: 1; text-wrap: balance; }
+.sec-head p { margin: 10px 0 0; color: var(--ink-2); max-width: 58ch; }
+.tune { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.segctl { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line-2); border-radius: 8px; padding: 3px; gap: 3px; background: var(--surface); }
+.segctl button { border: 0; background: transparent; border-radius: 5px; padding: 7px 13px; font-size: 14px; font-weight: 650; white-space: nowrap; transition: background 0.16s ease, color 0.16s ease, opacity 0.16s ease; }
+.segctl button:hover { background: var(--r0); }
+.segctl button[aria-pressed="true"] { background: var(--inv); color: var(--on-inv); }
+.segctl button:disabled { opacity: 0.4; cursor: default; background: transparent; }
+.ghost { border: 1px solid var(--line-2); background: transparent; border-radius: 8px; padding: 10px 13px; font-size: 14px; font-weight: 650; transition: background 0.16s ease; }
+.ghost:hover, .ghost[aria-expanded="true"] { background: var(--r0); }
+.sliders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 28px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; animation: rise 0.22s ease-out both; }
+.slider { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.slider .top { display: flex; justify-content: space-between; }
+.slider output { color: var(--ink-3); }
+.slider.off { opacity: 0.4; }
+input[type="range"] { width: 100%; accent-color: var(--blue); margin: 0; }
+
+.picks { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.lead {
+  border: 0; text-align: left; background: var(--inv); color: var(--on-inv); border-radius: 12px; padding: 26px 28px 24px;
+  display: grid; gap: 14px; align-content: space-between; min-height: 320px; transition: transform 0.2s ease;
+}
+.lead:hover { transform: translateY(-2px); }
+.lead:hover .go i, .runner:hover .go { transform: translateX(4px); }
+.lead-top { display: flex; justify-content: space-between; align-items: start; gap: 16px; font-size: 13.5px; font-weight: 600; color: var(--on-inv-2); }
+.lead-score { text-align: right; line-height: 1; color: var(--on-inv); }
+.lead-score b { font-size: 54px; font-stretch: 125%; font-weight: 800; letter-spacing: -0.04em; }
+.lead-score i { font-style: normal; font-size: 13px; color: var(--on-inv-2); margin-left: 3px; }
+.lead-date { display: block; font-size: clamp(44px, 6.4vw, 92px); line-height: 0.92; }
+.lead-where { display: block; font-size: 19px; font-weight: 650; margin-top: 10px; }
+.lead-where em { font-style: normal; color: var(--on-inv-2); font-weight: 500; font-size: 15px; margin-left: 8px; }
+.lead-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; border-top: 1px solid var(--inv-line); padding-top: 16px; }
+.lead-stats span { display: grid; gap: 2px; font-size: 13px; color: var(--on-inv-2); line-height: 1.3; }
+.lead-stats b { font-size: 22px; font-weight: 750; color: var(--on-inv); font-stretch: 112%; letter-spacing: -0.02em; }
+.go { font-weight: 650; font-size: 14px; display: inline-flex; gap: 6px; }
+.go i, .runner .go { font-style: normal; transition: transform 0.2s ease; }
+.runners { display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.runner {
+  border: 0; border-top: 1px solid var(--line); background: transparent; text-align: left; padding: 0 20px;
+  display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 22px; gap: 14px; align-items: center; min-height: 76px; transition: background 0.16s ease;
+}
+.runner:first-child { border-top: 0; }
+.runner:hover { background: var(--r0); }
+.runner .rk { font-weight: 700; color: var(--ink-3); font-size: 14px; }
+.runner .r-main { display: grid; gap: 1px; min-width: 0; }
+.runner .r-main b { font-size: 19px; font-stretch: 112%; font-weight: 750; letter-spacing: -0.02em; }
+.runner .r-main span { color: var(--ink-2); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.runner .r-score { font-size: 26px; font-stretch: 125%; font-weight: 800; letter-spacing: -0.03em; }
+.empty { background: var(--surface); border: 1px dashed var(--line-2); border-radius: 12px; padding: 28px; color: var(--ink-2); font-weight: 550; text-align: center; }
+
+.resorts-row { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line-2); background: var(--surface); border-radius: 5px; padding: 5px 10px 5px 8px; font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; transition: opacity 0.16s ease, border-color 0.16s ease; }
+.chip::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--blue); transition: background 0.16s ease, box-shadow 0.16s ease; }
+.chip[aria-pressed="false"] { color: var(--ink-3); background: transparent; }
+.chip[aria-pressed="false"]::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.chip:hover { border-color: var(--ink); }
+.chip small { color: var(--ink-3); font-size: 12px; font-weight: 500; }
+
+.season-grid { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 20px; align-items: start; }
+.board-col { display: grid; gap: 12px; min-width: 0; }
+.board-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 14px 0; }
+.board { display: grid; gap: 3px; }
+.row { display: grid; grid-template-columns: minmax(112px, 148px) repeat(var(--cols), minmax(34px, 1fr)); gap: 3px; align-items: center; }
+.name { position: sticky; left: 0; z-index: 1; background: var(--surface); padding: 0 8px 0 16px; height: 100%; display: flex; flex-direction: column; justify-content: center; font-weight: 650; font-size: 13.5px; line-height: 1.15; min-width: 0; }
+.name small { color: var(--ink-3); font-weight: 500; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.col-h { text-align: center; font-size: 12.5px; font-weight: 650; line-height: 1.15; display: grid; justify-items: center; gap: 1px; padding-bottom: 5px; }
+.col-h .mo { font-size: 11.5px; color: var(--ink-3); font-weight: 600; min-height: 13px; }
+.col-h .hol { width: 4px; height: 4px; border-radius: 50%; background: transparent; }
+.col-h .hol.on { background: var(--ink); }
+.cell {
+  position: relative; height: 36px; border: 0; border-radius: 3px; font-size: 12.5px; font-weight: 650; padding: 0;
+  background: var(--r0); color: var(--rt-a); transition: transform 0.14s ease;
+}
+.cell:hover { transform: scale(1.12); z-index: 1; }
+.cell[data-l="1"] { background: var(--r1); }
+.cell[data-l="2"] { background: var(--r2); }
+.cell[data-l="3"] { background: var(--r3); color: var(--rt-b); }
+.cell[data-l="4"] { background: var(--r4); color: var(--rt-c); }
+.cell[data-l="5"] { background: var(--r5); color: var(--rt-c); }
+.cell.blackout { background: repeating-linear-gradient(135deg, var(--hatch) 0 3px, transparent 3px 7px); color: transparent; }
+.cell.fc::after { content: ""; position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.cell .rank { position: absolute; top: -5px; left: -5px; min-width: 15px; height: 15px; border-radius: 3px; background: var(--inv); color: var(--on-inv); font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; }
+.cell[aria-current="true"] { outline: 2px solid var(--ink); outline-offset: 2px; z-index: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12.5px; color: var(--ink-2); font-weight: 500; align-items: center; }
+.key { display: inline-flex; align-items: center; gap: 7px; }
+.ramp { display: inline-flex; border-radius: 3px; overflow: hidden; }
+.ramp i { width: 15px; height: 11px; }
+.sw { width: 14px; height: 11px; border-radius: 2px; display: inline-block; }
+.fc-sw { width: 14px; height: 11px; border-radius: 2px; background: var(--r2); display: inline-block; position: relative; }
+.fc-sw::after { content: ""; position: absolute; top: 2px; right: 2px; width: 3px; height: 3px; border-radius: 50%; background: var(--rt-a); }
+.dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); display: inline-block; }
+.rk-sw { min-width: 15px; height: 15px; border-radius: 3px; background: var(--inv); color: var(--on-inv); font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; display: inline-block; }
+
+.detail { position: sticky; top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: grid; gap: 18px; scroll-margin-top: 16px; min-width: 0; }
+.d-head { display: flex; justify-content: space-between; gap: 14px; align-items: start; }
+.d-head h3 { margin: 4px 0 2px; font-size: 32px; line-height: 1; text-wrap: balance; }
+.d-sub { margin: 0; color: var(--ink-2); font-size: 14px; }
+.d-score { text-align: right; line-height: 1; flex: none; }
+.d-score b { display: block; font-size: 50px; font-stretch: 125%; font-weight: 800; letter-spacing: -0.04em; color: var(--blue); }
+.d-score span { font-size: 12px; color: var(--ink-3); font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: 12.5px; font-weight: 650; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--line-2); }
+.tag.ok { border-color: var(--good); color: var(--good); }
+.tag.no { border-color: var(--alert); color: var(--alert); }
+.tag.live { background: var(--blue); border-color: var(--blue); color: var(--surface); }
+.days { width: 100%; border-collapse: collapse; font-size: 14px; }
+.days th, .days td { padding: 8px 0; border-top: 1px solid var(--line); text-align: right; font-weight: 650; vertical-align: top; }
+.days thead th { border-top: 0; font-size: 13px; color: var(--ink-2); padding-top: 0; }
+.days th[scope="row"] { text-align: left; font-weight: 500; color: var(--ink-2); }
+.days td { padding-left: 10px; }
+.meter { display: block; height: 3px; background: var(--r0); margin-top: 5px; border-radius: 2px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--ink); transform-origin: right; }
+.days tr.live td { color: var(--blue); }
+.chart { display: grid; gap: 6px; }
+.chart h4 { margin: 0; font-size: 13.5px; font-weight: 650; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .axis { fill: var(--ink-3); font-size: 10px; font-family: var(--font); font-weight: 500; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .bar { fill: var(--line-2); }
+.chart .bar.on { fill: var(--blue); }
+.actions { display: grid; gap: 8px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; padding: 11px 14px; font-weight: 650; font-size: 14px; text-decoration: none; border: 1px solid var(--line-2); background: transparent; transition: background 0.16s ease, opacity 0.16s ease, transform 0.1s ease; }
+.btn:hover { background: var(--r0); }
+.btn:active { transform: scale(0.98); }
+.btn.primary { background: var(--inv); color: var(--on-inv); border-color: var(--inv); font-size: 15px; padding: 13px 14px; }
+.btn.primary:hover { opacity: 0.88; }
+.btn.primary:disabled { opacity: 0.45; cursor: default; }
+.links { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.source { margin: 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
+
+.my { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: grid; gap: 14px; }
+.panel h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.trips { list-style: none; margin: 0; padding: 0; display: grid; }
+.trip { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); animation: rise 0.3s ease-out both; }
+.trip:first-child { border-top: 0; padding-top: 0; }
+.trip b { font-weight: 700; font-size: 17px; font-stretch: 112%; letter-spacing: -0.02em; }
+.trip span { color: var(--ink-2); font-size: 14px; margin-left: 8px; }
+.trip button { border: 0; background: transparent; color: var(--ink-3); font-weight: 600; font-size: 13.5px; border-radius: 5px; padding: 5px 9px; transition: background 0.16s ease, color 0.16s ease; }
+.trip button:hover { background: var(--r0); color: var(--ink); }
+.note { margin: 0; color: var(--ink-2); }
+.usage { display: grid; gap: 14px; }
+.use { display: grid; gap: 6px; }
+.use .top { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 650; }
+.use .top span { color: var(--ink-2); font-weight: 500; }
+.use .bar { height: 4px; border-radius: 2px; background: var(--r0); overflow: hidden; }
+.use .bar i { display: block; height: 100%; background: var(--blue); transform-origin: left; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.use.over .bar i { background: var(--alert); }
+.use.over .top span { color: var(--alert); }
+.total { font-size: 14px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 12px; }
+.total b { color: var(--ink); font-size: 22px; font-stretch: 125%; font-weight: 800; margin-right: 4px; }
+
+footer { border-top: 1px solid var(--line); padding-block: 36px 56px; }
+footer .wrap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px 56px; align-items: start; }
+footer .brand { font-size: 22px; }
+footer .brand svg { width: 22px; height: 22px; }
+footer .notes { display: grid; gap: 10px; }
+footer p { margin: 0; font-size: 13px; color: var(--ink-2); max-width: 86ch; line-height: 1.55; }
+footer b { color: var(--ink); font-weight: 650; }
+
+@media (max-width: 1099px) {
+  .bar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .season-grid { grid-template-columns: 1fr; }
+  .detail { position: static; }
+  .row { grid-template-columns: 124px repeat(var(--cols), 38px); }
+  .board { min-width: max-content; }
+}
+@media (max-width: 860px) {
+  .picks, .my { grid-template-columns: 1fr; }
+  .sliders { grid-template-columns: 1fr; }
+  .lead { min-height: 0; }
+}
+@media (max-width: 640px) {
+  .hero { min-height: 540px; }
+  .hero-img { object-position: 64% 40%; }
+  .hero-in { padding-block: 16px 60px; }
+  .nav-note { display: none; }
+  .credit { bottom: 34px; font-size: 11px; }
+  .tripbar { margin-top: -22px; }
+  .bar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg { padding: 12px 14px; }
+  .seg.span { grid-column: 1 / -1; }
+  .seg-cta { grid-column: 1 / -1; }
+  .pop { width: 100%; }
+  .tune { width: 100%; }
+  .tune .segctl { display: grid; grid-template-columns: 1fr 1fr; flex: 1 1 100%; }
+  .tune .ghost { flex: 1 1 100%; }
+  .section { padding-block: 48px 0; }
+  .lead { padding: 22px 20px 20px; }
+  .lead-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .runner { padding: 0 16px; gap: 12px; }
+  .row { grid-template-columns: 104px repeat(var(--cols), 36px); }
+  .name { padding-left: 12px; font-size: 13px; }
+  .detail, .panel { padding: 18px; }
+  footer .wrap { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="hero" id="top">
+  <img class="hero-img" src="hero.jpg" alt="Black and white photo of a skier carving through deep powder, a plume of snow trailing behind them">
+  <div class="hero-scrim" aria-hidden="true"></div>
+  <div class="wrap hero-in">
+    <nav class="nav" aria-label="Main">
+      <a class="brand wide" href="#top" aria-label="skiip">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><path d="M13.9 30.5V8C13.9 4 15 1 16 1s2.1 3 2.1 7v22.5z" transform="rotate(-30 16 17)"/><path d="M13.9 30.5V8C13.9 4 15 1 16 1s2.1 3 2.1 7v22.5z" transform="rotate(30 16 17)"/></g></svg>
+        skiip
+      </a>
+      <div class="nav-r">
+        <span class="nav-note" id="asof"></span>
+        <a class="nav-link" href="#my-season">My season <span class="count" id="nav-count">0</span></a>
+      </div>
+    </nav>
+    <div class="hero-copy">
+      <h1><span>Pick the</span><span>right days.</span></h1>
+      <p>Your pass is already paid for. skiip ranks every weekend left this season by snow, crowds and cost, so you know which ones are worth the trip.</p>
+    </div>
+    <p class="credit">Hemsedal, Norway. Photo by Nicolai Berntsen</p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <form class="tripbar" id="tripbar" aria-label="Your trip">
+      <div class="bar-grid">
+        <button type="button" class="seg" id="seg-pass" data-pop="pop-pass" aria-expanded="false" aria-controls="pop-pass">
+          <span class="lbl">Pass</span><span class="val"><span id="val-pass"></span></span>
+        </button>
+        <button type="button" class="seg" id="seg-region" data-pop="pop-region" aria-expanded="false" aria-controls="pop-region">
+          <span class="lbl">Where</span><span class="val"><span id="val-region"></span></span>
+        </button>
+        <div class="seg span">
+          <label class="lbl" for="home">Flying from</label>
+          <span class="selwrap"><select id="home"></select></span>
+        </div>
+        <div class="seg">
+          <span class="lbl" id="lbl-trip">Days</span>
+          <div class="mini-seg" id="trip" role="group" aria-labelledby="lbl-trip"></div>
+        </div>
+        <div class="seg">
+          <span class="lbl" id="lbl-friends">Friends without a pass</span>
+          <div class="stepper" role="group" aria-labelledby="lbl-friends">
+            <button type="button" id="f-minus" aria-label="One fewer friend">−</button>
+            <output id="friends" class="num" aria-live="polite">1</output>
+            <button type="button" id="f-plus" aria-label="One more friend">+</button>
+          </div>
+        </div>
+        <a class="seg-cta" href="#weekends">Show my weekends <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="pop" id="pop-pass" role="group" aria-label="Passes you hold" data-open="false"></div>
+      <div class="pop" id="pop-region" role="group" aria-label="Regions" data-open="false"></div>
+    </form>
+
+    <section class="section" id="weekends" aria-labelledby="weekends-h">
+      <div class="sec-head">
+        <div>
+          <h2 class="wide" id="weekends-h">Your best weekends</h2>
+          <p id="picks-sub"></p>
+        </div>
+        <div class="tune">
+          <span class="lbl">Rank by</span>
+          <div class="segctl" id="presets" role="group" aria-label="Ranking priority"></div>
+          <button type="button" class="ghost" id="tune-toggle" aria-expanded="false" aria-controls="sliders">Fine-tune</button>
+        </div>
+      </div>
+      <div class="sliders" id="sliders" hidden></div>
+      <div class="picks" id="picks"></div>
+    </section>
+
+    <section class="section" id="season" aria-labelledby="season-h">
+      <div class="sec-head">
+        <div>
+          <h2 class="wide" id="season-h">The whole season</h2>
+          <p>Every weekend that's left, resort by resort. The darkest squares are the best of what's on your pass. Pick one to see it day by day.</p>
+        </div>
+        <div class="tune">
+          <span class="lbl">Colour by</span>
+          <div class="segctl" id="layer" role="group" aria-label="Colour the board by"></div>
+        </div>
+      </div>
+      <div class="resorts-row">
+        <span class="lbl">Resorts on your pass</span>
+        <div class="chips" id="resorts"></div>
+      </div>
+      <div class="season-grid">
+        <div class="board-col">
+          <div class="board-scroll"><div class="board" id="board"></div></div>
+          <div class="legend">
+            <span class="key"><span id="ramp-lo">Worse</span><span class="ramp" aria-hidden="true"><i style="background:var(--r0)"></i><i style="background:var(--r1)"></i><i style="background:var(--r2)"></i><i style="background:var(--r3)"></i><i style="background:var(--r4)"></i><i style="background:var(--r5)"></i></span><span id="ramp-hi">Better</span></span>
+            <span class="key"><span class="rk-sw">1</span> Your top picks</span>
+            <span class="key"><span class="fc-sw"></span> Live forecast</span>
+            <span class="key"><span class="dot"></span> Holiday weekend</span>
+            <span class="key"><span class="sw" style="background:repeating-linear-gradient(135deg,var(--hatch) 0 3px,transparent 3px 7px)"></span> Blacked out on your pass</span>
+          </div>
+        </div>
+        <aside class="detail" id="detail" aria-live="polite" aria-label="Weekend details"></aside>
+      </div>
+    </section>
+
+    <section class="section" id="my-season" aria-labelledby="my-h">
+      <div class="sec-head">
+        <div>
+          <h2 class="wide" id="my-h">My season</h2>
+          <p>The weekends you've saved, and how many pass days they use at each resort.</p>
+        </div>
+      </div>
+      <div class="my">
+        <div class="panel">
+          <h3>Saved trips</h3>
+          <ul class="trips" id="trips"></ul>
+        </div>
+        <div class="panel">
+          <h3>Pass days used</h3>
+          <div class="usage" id="usage"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="brand wide">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><path d="M13.9 30.5V8C13.9 4 15 1 16 1s2.1 3 2.1 7v22.5z" transform="rotate(-30 16 17)"/><path d="M13.9 30.5V8C13.9 4 15 1 16 1s2.1 3 2.1 7v22.5z" transform="rotate(30 16 17)"/></g></svg>
+      skiip
+    </span>
+    <div class="notes">
+      <p><b>Snow history</b> is measured at USDA NRCS SNOTEL stations, seasons 2006–07 to 2025–26. New snow is worked out from daily changes in the snow's water content, so totals run lower than resort-reported numbers. Compare weekends with each other, not with a resort's marketing.</p>
+      <p><b>Forecast and current base</b> come from Open-Meteo and SNOTEL, <span id="foot-asof"></span>. <b>Crowds and friend ticket prices are modelled</b> from weekends, holidays, school breaks and blackout dates. They are estimates, not live data. <b>Pass access and blackout dates</b> are a sample based on past seasons, so check your pass before you book.</p>
+      <p>This is a prototype. Hero photo by Nicolai Berntsen on Unsplash. Set in Archivo.</p>
+    </div>
+  </div>
+</footer>
+
+<script src="skiip-data.js"></script>
+<script>
+(function () {
+  const DATA = window.SKIIP_DATA;
+  const DAY = 86400000;
+  const ut = (s) => Date.parse(s + "T00:00:00Z");
+  const iso = (t) => new Date(t).toISOString().slice(0, 10);
+  const GEN = ut(DATA.generated);
+  const CLIM0 = ut("2026-" + DATA.climStart);
+  const SEASON_END = ut("2027-04-11");
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const STATES = { CO: "Colorado", UT: "Utah", CA: "California", WY: "Wyoming", MT: "Montana", ID: "Idaho", NM: "New Mexico", WA: "Washington" };
+  const FRIDAYS = fridays();
+
+  function fridays() {
+    let f = GEN;
+    while (new Date(f).getUTCDay() !== 5) f += DAY;
+    const out = [];
+    for (; f + 2 * DAY <= SEASON_END; f += 7 * DAY) out.push(f);
+    return out;
+  }
+
+  const PASSES = [
+    { id: "ikon", label: "Ikon Pass", note: "No blackout dates" },
+    { id: "ikonBase", label: "Ikon Base", note: "Holiday blackouts, fewer days at some resorts", base: true },
+    { id: "epic", label: "Epic Pass", note: "No blackout dates" },
+    { id: "epicLocal", label: "Epic Local", note: "Holiday blackouts, 10 days at Vail and Beaver Creek", base: true },
+    { id: "mc", label: "Mountain Collective", note: "Two days at each resort" }
+  ];
+  const PASS_BY_ID = Object.fromEntries(PASSES.map((p) => [p.id, p]));
+  const BLACKOUTS = {
+    ikonBase: [["2026-12-26", "2026-12-31"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]],
+    epicLocal: [["2026-11-27", "2026-11-28"], ["2026-12-26", "2026-12-31"], ["2027-02-13", "2027-02-14"]]
+  };
+  const REGIONS = ["Colorado", "Utah", "Tahoe & Sierra", "Northern Rockies", "Pacific Northwest"];
+  const HOMES = [
+    ["SFO", "San Francisco"], ["LAX", "Los Angeles"], ["SEA", "Seattle"], ["DEN", "Denver"], ["SLC", "Salt Lake City"],
+    ["PHX", "Phoenix"], ["DFW", "Dallas"], ["AUS", "Austin"], ["ORD", "Chicago"], ["ATL", "Atlanta"], ["JFK", "New York"], ["BOS", "Boston"]
+  ];
+  const DRIVES = {
+    DEN: ["winterpark", "copper", "vail", "beavercreek", "breck", "keystone", "steamboat"],
+    SLC: ["alta", "snowbird", "solitude", "deervalley", "parkcity"],
+    SFO: ["palisades", "northstar", "heavenly", "kirkwood"],
+    LAX: ["mammoth"],
+    SEA: ["crystal", "stevens"]
+  };
+  const HOLIDAYS = [
+    { from: "2026-12-24", to: "2027-01-02", tag: "Holidays", bump: 42, price: 1.2 },
+    { from: "2027-01-16", to: "2027-01-18", tag: "MLK weekend", bump: 26, price: 1.12 },
+    { from: "2027-02-13", to: "2027-02-15", tag: "Presidents' weekend", bump: 32, price: 1.15 },
+    { from: "2027-03-06", to: "2027-04-04", tag: "", bump: 10, price: 1.0, spring: true }
+  ];
+  const LAYERS = [
+    { id: "score", label: "Overall", lo: "Worse", hi: "Better" },
+    { id: "snow", label: "Snow", lo: "Less snow", hi: "More snow" },
+    { id: "quiet", label: "Crowds", lo: "Packed", hi: "Quiet" },
+    { id: "cost", label: "Friend price", lo: "Pricier", hi: "Cheaper" }
+  ];
+  const WEIGHTS = [["snow", "Fresh snow"], ["quiet", "Quiet slopes"], ["cost", "Friends' budget"]];
+  const PRESETS = [
+    { id: "balanced", label: "Balanced", w: { snow: 60, quiet: 50, cost: 40 } },
+    { id: "powder", label: "Powder first", w: { snow: 100, quiet: 25, cost: 10 } },
+    { id: "quiet", label: "Quiet slopes", w: { snow: 40, quiet: 100, cost: 20 } },
+    { id: "budget", label: "Friends' budget", w: { snow: 40, quiet: 30, cost: 100 }, needsFriends: true }
+  ];
+
+  const DEFAULTS = { passes: ["ikon"], regions: ["Utah", "Colorado"], off: [], trip: 2, home: "SFO", friends: 1, w: { snow: 60, quiet: 50, cost: 40 }, layer: "score", sel: null, plan: [] };
+  const state = load();
+  let lastDetailKey = "";
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("skiip") || "null");
+      return saved ? Object.assign({}, DEFAULTS, saved, { w: Object.assign({}, DEFAULTS.w, saved.w) }) : clone(DEFAULTS);
+    } catch (e) {
+      return clone(DEFAULTS);
+    }
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function save() {
+    try { localStorage.setItem("skiip", JSON.stringify(state)); } catch (e) {}
+  }
+
+  const el = (id) => document.getElementById(id);
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const fmtDay = (t) => { const d = new Date(t); return MONTHS[d.getUTCMonth()] + " " + d.getUTCDate(); };
+  const wday = (t) => WD[new Date(t).getUTCDay()];
+  const inRange = (t, a, b) => t >= ut(a) && t <= ut(b);
+  const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+  const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function tripDays(fri) {
+    return state.trip === 3 ? [fri, fri + DAY, fri + 2 * DAY] : [fri + DAY, fri + 2 * DAY];
+  }
+  function tripLabel(fri) {
+    const days = tripDays(fri);
+    const a = days[0], b = days[days.length - 1];
+    const sameMonth = new Date(a).getUTCMonth() === new Date(b).getUTCMonth();
+    return fmtDay(a) + "–" + (sameMonth ? new Date(b).getUTCDate() : fmtDay(b));
+  }
+
+  function accessList(r) {
+    return state.passes.filter((p) => r.passes[p] != null).map((p) => ({ pass: p, days: r.passes[p], base: !!PASS_BY_ID[p].base }));
+  }
+  function accessRank(a) {
+    return (a.days === "u" ? 100 : a.days) - (a.base ? 1 : 0);
+  }
+  function bestAccess(r) {
+    return accessList(r).sort((x, y) => accessRank(y) - accessRank(x))[0] || null;
+  }
+  function accessText(a) {
+    const name = PASS_BY_ID[a.pass].label;
+    return a.days === "u" ? name : `${name} · ${a.days} days`;
+  }
+  function isBlackout(r, t) {
+    const list = accessList(r);
+    return list.length > 0 && list.every((a) => (BLACKOUTS[a.pass] || []).some(([f, to]) => inRange(t, f, to)));
+  }
+  function visibleResorts() {
+    return DATA.resorts.filter((r) => state.regions.includes(r.region) && bestAccess(r));
+  }
+  function activeResorts() {
+    return visibleResorts().filter((r) => !state.off.includes(r.id));
+  }
+
+  function clim(r, t) {
+    const i = clamp(Math.round((t - CLIM0) / DAY), 0, r.clim.length - 1);
+    return r.clim[i];
+  }
+  function forecastDay(r, t) {
+    const i = Math.round((t - ut(r.fc[0][0])) / DAY);
+    if (i < 0 || i >= r.fc.length) return null;
+    const prev = i > 0 ? r.fc[i - 1][1] : 0;
+    return { lead: i, snow: r.fc[i][1], fresh: prev + r.fc[i][1] * 0.5, hi: r.fc[i][2], lo: r.fc[i][3] };
+  }
+  function powderChance(r, t, fc) {
+    const p = clim(r, t)[1];
+    if (!fc) return p;
+    const f = fc.fresh >= 6 ? 0.85 : fc.fresh >= 3 ? 0.45 : 0.06;
+    return fc.lead < 8 ? f : (f + p) / 2;
+  }
+  function baseDepth(r, t, fc) {
+    if (!fc || !r.now) return clim(r, t)[2];
+    const added = r.fc.slice(0, fc.lead + 1).reduce((s, d) => s + d[1], 0);
+    return Math.round(r.now[1] + added * 0.35);
+  }
+  function holidayFor(t) {
+    return HOLIDAYS.find((h) => inRange(t, h.from, h.to)) || null;
+  }
+  function crowd(r, t, fc) {
+    const dow = new Date(t).getUTCDay();
+    const weekend = dow === 6 ? 30 : dow === 0 ? 20 : dow === 5 ? 8 : 0;
+    const marketScale = r.market === "drive" ? 1.3 : 0.65;
+    const h = holidayFor(t);
+    const holiday = h ? h.bump * (h.spring && r.market === "destination" ? 1.6 : 1) : 0;
+    const early = t < ut("2026-12-19") ? -12 : 0;
+    const late = t > ut("2027-04-04") ? -12 : 0;
+    const pow = fc && fc.fresh >= 6 ? 10 : 0;
+    return clamp(Math.round(28 + weekend * marketScale + holiday + early + late + pow), 5, 100);
+  }
+  function seasonPrice(t) {
+    const h = holidayFor(t);
+    if (h) return h.price;
+    if (t < ut("2026-12-19")) return 0.72;
+    if (t > ut("2027-04-04")) return 0.78;
+    return 0.92;
+  }
+  function dayPrice(r, t) {
+    const dow = new Date(t).getUTCDay();
+    const dayMult = dow === 6 || dow === 0 ? 1 : dow === 5 ? 0.93 : 0.85;
+    return Math.round((r.price * seasonPrice(t) * dayMult) / 5) * 5;
+  }
+  function crowdWord(c) {
+    return c < 35 ? "Quiet" : c < 55 ? "Steady" : c < 75 ? "Busy" : "Packed";
+  }
+
+  function evalDay(r, t) {
+    const fc = forecastDay(r, t);
+    const c = clim(r, t);
+    return { t, fc, avgNew: c[0], pPow: powderChance(r, t, fc), base: baseDepth(r, t, fc), crowd: crowd(r, t, fc), price: dayPrice(r, t), blackout: isBlackout(r, t) };
+  }
+  function evalTrip(r, fri) {
+    const days = tripDays(fri).map((t) => evalDay(r, t));
+    const pTrip = 1 - days.reduce((m, d) => m * (1 - d.pPow), 1);
+    const base = days.reduce((s, d) => s + d.base, 0) / days.length;
+    const crowdAvg = days.reduce((s, d) => s + d.crowd, 0) / days.length;
+    const priceAvg = days.reduce((s, d) => s + d.price, 0) / days.length;
+    const spring = fri >= ut("2027-03-26") ? 0.9 : 1;
+    const snow = spring * (0.75 * Math.min(pTrip / 0.5, 1) + 0.25 * Math.min(base / 50, 1));
+    const quiet = 1 - crowdAvg / 100;
+    const cost = state.friends > 0 ? clamp(1 - (priceAvg - 110) / 260, 0, 1) : 1;
+    const w = state.w;
+    const total = w.snow + w.quiet + w.cost || 1;
+    const score = (w.snow * snow + w.quiet * quiet + w.cost * cost) / total;
+    return {
+      r, fri, days, pTrip, base, crowdAvg, priceAvg, snow, quiet, cost,
+      key: r.id + "|" + fri,
+      score: Math.round(score * 100),
+      blackout: days.some((d) => d.blackout),
+      fc: days.some((d) => d.fc),
+      friendsCost: state.friends * days.reduce((s, d) => s + d.price, 0)
+    };
+  }
+
+  function computeAll() {
+    const resorts = activeResorts();
+    const cells = resorts.map((r) => FRIDAYS.map((f) => evalTrip(r, f)));
+    const flat = cells.flat().filter((c) => !c.blackout).sort((a, b) => b.score - a.score);
+    const picks = [];
+    const usedWeeks = new Set();
+    flat.forEach((c) => {
+      if (picks.length < 5 && !usedWeeks.has(c.fri)) { picks.push(c); usedWeeks.add(c.fri); }
+    });
+    return { resorts, cells, picks };
+  }
+
+  function summary(labels) {
+    return labels.length > 2 ? `${labels[0]} +${labels.length - 1}` : labels.join(", ");
+  }
+  function activePreset() {
+    const hit = PRESETS.find((p) => WEIGHTS.every(([k]) => p.w[k] === state.w[k]));
+    return hit ? hit.id : "custom";
+  }
+
+  function initControls() {
+    el("pop-pass").innerHTML = PASSES.map((p) =>
+      `<label class="opt"><input type="checkbox" id="pass-${p.id}" data-pass="${p.id}"><b>${p.label}</b><small>${p.note}</small></label>`).join("");
+    el("pop-region").innerHTML = REGIONS.map((r, i) =>
+      `<label class="opt"><input type="checkbox" id="region-${i}" data-region="${esc(r)}"><b>${esc(r)}</b></label>`).join("");
+    el("home").innerHTML = HOMES.map(([c, n]) => `<option value="${c}">${n} (${c})</option>`).join("");
+    el("trip").innerHTML = [[2, "Sat–Sun"], [3, "Fri–Sun"]].map(([n, l]) => `<button type="button" data-trip="${n}">${l}</button>`).join("");
+    el("presets").innerHTML = PRESETS.map((p) => `<button type="button" data-preset="${p.id}">${p.label}</button>`).join("");
+    el("layer").innerHTML = LAYERS.map((l) => `<button type="button" data-layer="${l.id}">${l.label}</button>`).join("");
+    el("sliders").innerHTML = WEIGHTS.map(([k, l]) =>
+      `<label class="slider" for="w-${k}" id="sl-${k}"><span class="top"><span>${l}</span><output class="num" id="o-${k}"></output></span><input type="range" id="w-${k}" min="0" max="100" step="5" data-w="${k}"></label>`).join("");
+    const stamp = `updated ${fmtDay(GEN)}`;
+    el("asof").textContent = "Snow and forecast " + stamp;
+    el("foot-asof").textContent = stamp;
+  }
+
+  function syncControls() {
+    const noFriends = state.friends === 0;
+    el("val-pass").textContent = summary(PASSES.filter((p) => state.passes.includes(p.id)).map((p) => p.label));
+    el("val-region").textContent = summary(REGIONS.filter((r) => state.regions.includes(r)));
+    document.querySelectorAll("[data-pass]").forEach((i) => { i.checked = state.passes.includes(i.dataset.pass); });
+    document.querySelectorAll("[data-region]").forEach((i) => { i.checked = state.regions.includes(i.dataset.region); });
+    el("home").value = state.home;
+    el("friends").textContent = state.friends;
+    document.querySelectorAll("[data-trip]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.trip) === state.trip)));
+    const preset = activePreset();
+    document.querySelectorAll("[data-preset]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.preset === preset));
+      b.disabled = noFriends && b.dataset.preset === "budget";
+    });
+    document.querySelectorAll("[data-layer]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.layer === state.layer));
+      b.disabled = noFriends && b.dataset.layer === "cost";
+    });
+    WEIGHTS.forEach(([k]) => {
+      el("w-" + k).value = state.w[k];
+      el("o-" + k).textContent = state.w[k];
+    });
+    el("sl-cost").classList.toggle("off", noFriends);
+    el("w-cost").disabled = noFriends;
+    el("tune-toggle").textContent = preset === "custom" ? "Fine-tune · custom" : "Fine-tune";
+    el("nav-count").textContent = state.plan.length;
+  }
+
+  function leadStats(c) {
+    const last = state.friends > 0
+      ? `<span><b class="num">${money(c.priceAvg)}</b>friend's day ticket</span>`
+      : `<span><b class="num">${c.days.length}</b>pass days used</span>`;
+    return `
+      <span><b class="num">${Math.round(c.pTrip * 100)}%</b>chance of a 6″ day</span>
+      <span><b class="num">${Math.round(c.base)}″</b>${c.fc ? "expected base" : "typical base"}</span>
+      <span><b>${crowdWord(c.crowdAvg)}</b>crowds</span>
+      ${last}`;
+  }
+  function leadHtml(c) {
+    return `
+      <button type="button" class="lead" data-cell="${c.key}" data-from="pick" data-fk="pick-${c.key}">
+        <span class="lead-top"><span>Top pick${c.fc ? " · live forecast" : ""}</span><span class="lead-score"><b class="num">${c.score}</b><i>of 100</i></span></span>
+        <span>
+          <span class="lead-date wide">${tripLabel(c.fri)}</span>
+          <span class="lead-where">${esc(c.r.name)}, ${STATES[c.r.state]}<em>${accessText(bestAccess(c.r))}</em></span>
+        </span>
+        <span class="lead-stats">${leadStats(c)}</span>
+        <span class="go">See this weekend <i aria-hidden="true">→</i></span>
+      </button>`;
+  }
+  function runnerHtml(c, i) {
+    return `
+      <button type="button" class="runner" data-cell="${c.key}" data-from="pick" data-fk="pick-${c.key}">
+        <span class="rk num">${i + 2}</span>
+        <span class="r-main"><b>${tripLabel(c.fri)}</b><span>${esc(c.r.name)} · ${Math.round(c.pTrip * 100)}% powder chance · ${crowdWord(c.crowdAvg).toLowerCase()}</span></span>
+        <span class="r-score num">${c.score}</span>
+        <span class="go" aria-hidden="true">→</span>
+      </button>`;
+  }
+  function renderPicks(all) {
+    const n = all.resorts.length;
+    if (!all.picks.length) {
+      el("picks-sub").textContent = "Nothing to rank yet.";
+      el("picks").innerHTML = `<div class="empty" style="grid-column:1/-1">${n ? "Every weekend is blacked out on your pass at these resorts." : "None of your passes cover a resort here. Add a pass or a region above."}</div>`;
+      return;
+    }
+    el("picks-sub").textContent = `The top five of ${FRIDAYS.length} weekends across ${n} resort${n === 1 ? "" : "s"}, one pick per weekend.`;
+    const rest = all.picks.slice(1);
+    el("picks").innerHTML = leadHtml(all.picks[0]) + (rest.length ? `<div class="runners">${rest.map(runnerHtml).join("")}</div>` : "");
+  }
+
+  function renderChips() {
+    const vis = visibleResorts();
+    el("resorts").innerHTML = vis.map((r) => {
+      const a = bestAccess(r);
+      const days = a.days === "u" ? "" : `<small>${a.days} days</small>`;
+      return `<button type="button" class="chip" data-resort="${r.id}" data-fk="chip-${r.id}" aria-pressed="${!state.off.includes(r.id)}">${esc(r.name)}${days}</button>`;
+    }).join("") || `<span class="note">No resorts match your passes and regions.</span>`;
+  }
+
+  function isSel(c) {
+    return !!state.sel && state.sel.r === c.r.id && state.sel.f === c.fri;
+  }
+  function layerValue(c) {
+    return state.layer === "score" ? c.score / 100 : c[state.layer];
+  }
+  function levelScale(all) {
+    const vals = all.cells.flat().filter((c) => !c.blackout).map(layerValue);
+    const lo = Math.min(...vals), span = Math.max(...vals) - lo || 1;
+    return (v) => clamp(Math.floor(((v - lo) / span) * 6), 0, 5);
+  }
+  function headRow() {
+    let last = -1;
+    const cols = FRIDAYS.map((f) => {
+      const sat = f + DAY;
+      const m = new Date(sat).getUTCMonth();
+      const h = holidayFor(sat) || holidayFor(f + 2 * DAY);
+      const tagged = !!(h && h.tag);
+      const mo = m !== last ? MONTHS[m] : "";
+      last = m;
+      return `<div class="col-h num"${tagged ? ` title="${esc(h.tag)}"` : ""}><span class="mo">${mo}</span>${new Date(sat).getUTCDate()}<span class="hol${tagged ? " on" : ""}"></span></div>`;
+    }).join("");
+    return `<div class="row"><div class="name"></div>${cols}</div>`;
+  }
+  function cellHtml(c, ranks, level) {
+    const v = layerValue(c);
+    const rank = ranks.get(c.key);
+    const cls = ["cell", c.blackout ? "blackout" : "", c.fc ? "fc" : ""].join(" ");
+    const shown = c.blackout ? "" : Math.round(v * 100);
+    const label = `${c.r.name}, ${tripLabel(c.fri)}: ${c.blackout ? "blacked out" : `score ${c.score}`}${rank ? `, top pick ${rank}` : ""}`;
+    return `<button type="button" class="${cls}" data-l="${c.blackout ? "" : level(v)}" data-cell="${c.key}" data-from="board" data-fk="cell-${c.key}" aria-current="${isSel(c)}" aria-label="${esc(label)}">${shown}${rank ? `<span class="rank" aria-hidden="true">${rank}</span>` : ""}</button>`;
+  }
+  function renderBoard(all) {
+    const board = el("board");
+    board.style.setProperty("--cols", FRIDAYS.length);
+    const layer = LAYERS.find((l) => l.id === state.layer);
+    el("ramp-lo").textContent = layer.lo;
+    el("ramp-hi").textContent = layer.hi;
+    if (!all.resorts.length) {
+      board.innerHTML = `<div class="empty" style="margin-left:14px">Turn on a resort above to fill the board.</div>`;
+      return;
+    }
+    const ranks = new Map(all.picks.map((c, i) => [c.key, i + 1]));
+    const level = levelScale(all);
+    const rows = all.cells.map((row, i) => {
+      const r = all.resorts[i];
+      return `<div class="row"><div class="name">${esc(r.name)}<small>${r.state}${r.now ? ` · ${r.now[1]}″ now` : ""}</small></div>${row.map((c) => cellHtml(c, ranks, level)).join("")}</div>`;
+    }).join("");
+    board.innerHTML = headRow() + rows;
+  }
+
+  function selectedCell(all) {
+    const flat = all.cells.flat();
+    const found = state.sel && flat.find((c) => isSel(c));
+    return found || all.picks[0] || flat[0] || null;
+  }
+  function flightsLink(c) {
+    const days = tripDays(c.fri);
+    const q = `Flights from ${state.home} to ${c.r.air} on ${iso(days[0] - DAY)} through ${iso(days[days.length - 1])}`;
+    return "https://www.google.com/travel/flights?q=" + encodeURIComponent(q);
+  }
+  function staysLink(c) {
+    const days = tripDays(c.fri);
+    return `https://www.airbnb.com/s/${encodeURIComponent(c.r.town)}/homes?checkin=${iso(days[0] - DAY)}&checkout=${iso(days[days.length - 1])}&adults=${1 + state.friends}`;
+  }
+  function canDrive(r) {
+    return (DRIVES[state.home] || []).includes(r.id);
+  }
+  function dayRow(label, days, fn, cls) {
+    return `<tr${cls ? ` class="${cls}"` : ""}><th scope="row">${label}</th>${days.map((d) => `<td class="num">${fn(d)}</td>`).join("")}</tr>`;
+  }
+  function daysTable(c) {
+    const head = `<thead><tr><th></th>${c.days.map((d) => `<th scope="col">${wday(d.t)} ${new Date(d.t).getUTCDate()}</th>`).join("")}</tr></thead>`;
+    const rows = [
+      dayRow("Typical new snow", c.days, (d) => d.avgNew.toFixed(1) + "″"),
+      dayRow("Chance of 6″ or more", c.days, (d) => Math.round(d.pPow * 100) + "%"),
+      dayRow(c.fc ? "Expected base" : "Typical base", c.days, (d) => d.base + "″"),
+      dayRow("Crowds", c.days, (d) => `${crowdWord(d.crowd)}<span class="meter"><i style="transform:scaleX(${d.crowd / 100})"></i></span>`),
+      dayRow("Day ticket", c.days, (d) => "~" + money(d.price))
+    ];
+    if (c.fc) rows.push(dayRow("Forecast", c.days, (d) => d.fc ? `${d.fc.snow}″ · ${d.fc.hi}°/${d.fc.lo}°` : "–", "live"));
+    if (c.blackout) rows.push(dayRow("On your pass", c.days, (d) => d.blackout ? "Blacked out" : "Open"));
+    return `<table class="days">${head}<tbody>${rows.join("")}</tbody></table>`;
+  }
+  function weeklyPowder(r) {
+    const weeks = [];
+    for (let i = 0; i + 7 <= r.clim.length; i += 7) {
+      const p = 1 - r.clim.slice(i, i + 7).reduce((m, row) => m * (1 - row[1]), 1);
+      weeks.push({ t: CLIM0 + i * DAY, p });
+    }
+    return weeks;
+  }
+  function chartSvg(c) {
+    const weeks = weeklyPowder(c.r);
+    const W = 360, H = 118, L = 30, B = 18, T = 6;
+    const bw = (W - L) / weeks.length;
+    const y = (p) => T + (H - T - B) * (1 - p);
+    const sel = tripDays(c.fri)[0];
+    const grid = [0, 0.5, 1].map((p) => `<line class="grid" x1="${L}" x2="${W}" y1="${y(p)}" y2="${y(p)}"/><text class="axis" x="${L - 6}" y="${y(p) + 3.5}" text-anchor="end">${p * 100}%</text>`).join("");
+    const bars = weeks.map((w, i) => {
+      const on = sel >= w.t && sel < w.t + 7 * DAY;
+      return `<rect class="bar${on ? " on" : ""}" x="${(L + i * bw + 1.5).toFixed(1)}" y="${y(w.p).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${(H - B - y(w.p)).toFixed(1)}" rx="1.5"><title>Week of ${fmtDay(w.t)}: ${Math.round(w.p * 100)}%</title></rect>`;
+    }).join("");
+    const labels = weeks.map((w, i) => {
+      const d = new Date(w.t);
+      return d.getUTCDate() <= 7 ? `<text class="axis" x="${L + i * bw + bw / 2}" y="${H - 4}" text-anchor="middle">${MONTHS[d.getUTCMonth()]}</text>` : "";
+    }).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chance of at least one 6 inch day, by week of the season">${grid}${bars}${labels}</svg>`;
+  }
+  function planHas(c) {
+    return state.plan.some((p) => p.r === c.r.id && p.f === c.fri && p.n === state.trip);
+  }
+  function detailTags(c, a) {
+    const access = c.blackout ? `<span class="tag no">Blacked out on ${PASS_BY_ID[a.pass].label}</span>` : `<span class="tag ok">${accessText(a)}</span>`;
+    const travel = canDrive(c.r) ? `Drive from ${state.home}` : `Fly ${state.home} to ${c.r.air}`;
+    const live = c.fc ? `<span class="tag live">Live forecast</span>` : "";
+    const friends = state.friends > 0 ? `<span class="tag num">Friends' tickets ~${money(c.friendsCost)}</span>` : "";
+    return `${access}<span class="tag">${travel}</span>${live}${friends}`;
+  }
+  function saveLabel(c) {
+    if (c.blackout) return "Blacked out on your pass";
+    return planHas(c) ? "Saved to my season" : "Save to my season";
+  }
+  function renderDetail(all) {
+    const c = selectedCell(all);
+    const box = el("detail");
+    if (!c) {
+      lastDetailKey = "";
+      box.innerHTML = `<p class="note">Turn on a resort to see a weekend in detail.</p>`;
+      return;
+    }
+    const a = bestAccess(c.r);
+    const avg = Math.round(c.r.totals.reduce((s, v) => s + v, 0) / c.r.totals.length);
+    const far = c.r.station.km > 20 ? ` That station is ${c.r.station.km} km from the resort, so treat it as a rough guide.` : "";
+    const flights = canDrive(c.r) ? "" : `<a class="btn" href="${flightsLink(c)}" target="_blank" rel="noopener">Flights ↗</a>`;
+    box.innerHTML = `
+      <div class="d-head">
+        <div>
+          <p class="lbl">${state.trip === 3 ? "Fri–Sun" : "Sat–Sun"} · ${tripLabel(c.fri)}</p>
+          <h3 class="wide">${esc(c.r.name)}</h3>
+          <p class="d-sub">${STATES[c.r.state]} · averages ${avg}″ a season</p>
+        </div>
+        <div class="d-score"><b class="num">${c.blackout ? "–" : c.score}</b><span>${c.blackout ? "not on your pass" : "of 100"}</span></div>
+      </div>
+      <div class="tags">${detailTags(c, a)}</div>
+      ${daysTable(c)}
+      <div class="chart">
+        <h4>Chance of a 6″ day, week by week</h4>
+        ${chartSvg(c)}
+      </div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="add-trip"${c.blackout || planHas(c) ? " disabled" : ""}>${saveLabel(c)}</button>
+        <div class="links">
+          ${flights}
+          <a class="btn" href="${staysLink(c)}" target="_blank" rel="noopener">Stays ↗</a>
+          <a class="btn" href="${c.r.site}" target="_blank" rel="noopener">Tickets ↗</a>
+        </div>
+      </div>
+      <p class="source">Snow measured at SNOTEL ${esc(c.r.station.name)} (${c.r.station.elev.toLocaleString("en-US")} ft), 2006–07 to 2025–26.${far} Crowds and ticket prices are estimates.</p>`;
+    el("add-trip").onclick = () => addTrip(c);
+    const key = c.key + "|" + state.trip;
+    if (key !== lastDetailKey && lastDetailKey && !reduceMotion() && box.animate) {
+      box.animate([{ opacity: 0.35, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+    }
+    lastDetailKey = key;
+  }
+
+  function addTrip(c) {
+    if (planHas(c) || c.blackout) return;
+    state.plan.push({ r: c.r.id, f: c.fri, n: state.trip });
+    state.plan.sort((x, y) => x.f - y.f);
+    update();
+  }
+  function renderPlan() {
+    const byId = Object.fromEntries(DATA.resorts.map((r) => [r.id, r]));
+    const trips = state.plan.map((p, i) => ({ p, i })).filter((x) => byId[x.p.r]);
+    el("trips").innerHTML = trips.length
+      ? trips.map(({ p, i }) => {
+          const r = byId[p.r];
+          const d0 = p.n === 3 ? p.f : p.f + DAY;
+          return `<li class="trip"><div><b>${esc(r.name)}</b><span>${fmtDay(d0)} · ${p.n} days</span></div><button type="button" data-remove="${i}" data-fk="rm-${i}" aria-label="Remove the ${esc(r.name)} trip">Remove</button></li>`;
+        }).join("")
+      : `<li class="note">Nothing saved yet. Open a weekend on the board and save it.</li>`;
+    renderUsage(trips.map((x) => x.p), byId);
+  }
+  function renderUsage(trips, byId) {
+    const used = {};
+    trips.forEach((p) => { used[p.r] = (used[p.r] || 0) + p.n; });
+    const ids = Object.keys(used);
+    const total = ids.reduce((s, id) => s + used[id], 0);
+    el("usage").innerHTML = ids.length
+      ? ids.map((id) => usageRow(byId[id], used[id])).join("") + `<div class="total"><b class="num">${total}</b>ski days planned</div>`
+      : `<p class="note">Day counts appear here once you save a trip.</p>`;
+  }
+  function usageRow(r, n) {
+    const a = bestAccess(r);
+    if (!a || a.days === "u") {
+      return `<div class="use"><div class="top">${esc(r.name)}<span class="num">${n} days · unlimited</span></div><div class="bar"><i style="transform:scaleX(1);opacity:.3"></i></div></div>`;
+    }
+    const over = n > a.days;
+    return `<div class="use${over ? " over" : ""}"><div class="top">${esc(r.name)}<span class="num">${n} of ${a.days} days${over ? " · over your limit" : ""}</span></div><div class="bar"><i style="transform:scaleX(${Math.min(n / a.days, 1)})"></i></div></div>`;
+  }
+
+  function normalise() {
+    if (state.friends > 0) return;
+    if (state.layer === "cost") state.layer = "score";
+  }
+  function update() {
+    normalise();
+    save();
+    const active = document.activeElement;
+    const fk = active && active.dataset ? active.dataset.fk : "";
+    const all = computeAll();
+    syncControls();
+    renderPicks(all);
+    renderChips();
+    renderBoard(all);
+    renderDetail(all);
+    renderPlan();
+    const again = fk && document.querySelector(`[data-fk="${fk}"]`);
+    if (again) again.focus({ preventScroll: true });
+  }
+
+  function toggle(list, v) {
+    const i = list.indexOf(v);
+    if (i >= 0) list.splice(i, 1); else list.push(v);
+  }
+  function toggleKeepOne(list, v) {
+    toggle(list, v);
+    if (!list.length) list.push(v);
+  }
+  function scrollTo(node) {
+    node.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+  }
+  function selectCell(b) {
+    const [r, f] = b.dataset.cell.split("|");
+    state.sel = { r, f: Number(f) };
+    update();
+    const stacked = matchMedia("(max-width: 1099px)").matches;
+    if (b.dataset.from === "pick") scrollTo(stacked ? el("detail") : el("season"));
+    else if (stacked) scrollTo(el("detail"));
+  }
+
+  function setPop(id) {
+    document.querySelectorAll(".pop").forEach((p) => {
+      const open = p.id === id;
+      const trigger = document.querySelector(`[data-pop="${p.id}"]`);
+      p.dataset.open = String(open);
+      trigger.setAttribute("aria-expanded", String(open));
+      if (open) {
+        const max = el("tripbar").clientWidth - p.offsetWidth;
+        p.style.left = clamp(trigger.offsetLeft, 0, Math.max(0, max)) + "px";
+        p.style.top = trigger.offsetTop + trigger.offsetHeight + 8 + "px";
+        const first = p.querySelector("input");
+        if (first) first.focus({ preventScroll: true });
+      }
+    });
+  }
+  function openPop() {
+    const p = document.querySelector('.pop[data-open="true"]');
+    return p ? p.id : "";
+  }
+
+  const clickHandlers = {
+    resort: (b) => toggle(state.off, b.dataset.resort),
+    trip: (b) => { state.trip = Number(b.dataset.trip); },
+    layer: (b) => { state.layer = b.dataset.layer; },
+    preset: (b) => { state.w = clone(PRESETS.find((p) => p.id === b.dataset.preset).w); },
+    remove: (b) => { state.plan.splice(Number(b.dataset.remove), 1); }
+  };
+  document.addEventListener("click", (e) => {
+    const inBar = e.target.closest(".pop, [data-pop]");
+    const b = e.target.closest("button");
+    if (!inBar && openPop()) setPop("");
+    if (!b) return;
+    if (b.dataset.pop) { setPop(openPop() === b.dataset.pop ? "" : b.dataset.pop); return; }
+    if (b.dataset.cell) { selectCell(b); return; }
+    const key = Object.keys(clickHandlers).find((k) => b.dataset[k] != null);
+    if (!key) return;
+    clickHandlers[key](b);
+    update();
+  });
+  document.addEventListener("keydown", (e) => {
+    const id = openPop();
+    if (e.key !== "Escape" || !id) return;
+    setPop("");
+    document.querySelector(`[data-pop="${id}"]`).focus();
+  });
+  document.addEventListener("change", (e) => {
+    const d = e.target.dataset || {};
+    if (d.pass) toggleKeepOne(state.passes, d.pass);
+    else if (d.region) toggleKeepOne(state.regions, d.region);
+    else if (e.target.id === "home") state.home = e.target.value;
+    else return;
+    update();
+  });
+  document.addEventListener("input", (e) => {
+    const k = e.target.dataset && e.target.dataset.w;
+    if (!k) return;
+    state.w[k] = Number(e.target.value);
+    update();
+  });
+  el("tripbar").addEventListener("submit", (e) => e.preventDefault());
+  el("f-minus").onclick = () => { state.friends = Math.max(0, state.friends - 1); update(); };
+  el("f-plus").onclick = () => { state.friends = Math.min(8, state.friends + 1); update(); };
+  el("tune-toggle").onclick = (e) => {
+    const box = el("sliders");
+    box.hidden = !box.hidden;
+    e.currentTarget.setAttribute("aria-expanded", String(!box.hidden));
+  };
+
+  initControls();
+  update();
+})();
+</script>
+</body>
+</html>
