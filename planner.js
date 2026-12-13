@@ -95,8 +95,8 @@
     const regions = old.regions?.filter(r => REGIONS.includes(r));
     return {
       passes: passes?.length ? passes : ["ikon"],
-      regions: regions?.length ? regions : REGIONS.slice(),
-      off: old.off || [],
+      regions: regions || [],
+      off: old.off?.filter(id => byId.has(id)) || [],
       trip: Object.hasOwn(offsets, old.trip) ? old.trip : 2,
       when: windows.includes(old.when) || FRIDAYS.includes(old.when) ? old.when : "",
       plan: (old.plan || []).filter(p => byId.has(p.r) && FRIDAYS.includes(p.f) && Object.hasOwn(offsets, p.n))
@@ -159,13 +159,13 @@
     </div>`).join("");
 
   const onPass = r => state.passes.some(p => r.passes[p] != null);
-  const inRegion = r => state.regions.includes(r.region);
+  const inRegion = r => !state.regions.length || state.regions.includes(r.region);
   const resorts = () => DATA.resorts.filter(r => onPass(r) && inRegion(r) && !state.off.includes(r.id));
   const fullSeason = "All season";
   function sync() {
     const { passes, regions, when, trip } = state;
-    el("passes-value").textContent = passes.length === 1 ? PASSES[passes[0]] : `${passes.length} passes`;
-    const region = regions.length === REGIONS.length ? "All regions" : regions.length === 1 ? regions[0] : `${regions.length} regions`;
+    el("passes-value").textContent = !passes.length ? "Choose pass" : passes.length === 1 ? PASSES[passes[0]] : `${passes.length} passes`;
+    const region = !regions.length || regions.length === REGIONS.length ? "All regions" : regions.length === 1 ? regions[0] : `${regions.length} regions`;
     const selected = resorts();
     el("regions-value").textContent = DATA.resorts.some(r => onPass(r) && inRegion(r) && state.off.includes(r.id))
       ? (selected.length === 1 ? selected[0].name : `${selected.length} resorts`) : region;
@@ -195,16 +195,15 @@
     if (id === "passes") {
       return Object.entries(PASSES).map(([p, name]) => check(name, id, p, state.passes.includes(p))).join("") + done;
     }
-    return check("All regions", "all", "", state.regions.length === REGIONS.length && !state.off.length)
+    return option("All regions", !state.regions.length, 'class="all"')
       + REGIONS.map(name => {
         const group = DATA.resorts.filter(r => r.region === name && onPass(r));
         if (!group.length) return "";
-        const enabled = state.regions.includes(name);
         return `<div class="month-option">
-          ${check(name, id, name, enabled)}
+          ${check(name, id, name, false)}
           <details>
             <summary aria-label="Resorts in ${esc(name)}">${icon("down")}</summary>
-            ${group.map(r => check(r.name, "resort", r.id, enabled && !state.off.includes(r.id))).join("")}
+            ${group.map(r => check(r.name, "resort", r.id, false)).join("")}
           </details></div>`;
       }).join("") + done;
   }
@@ -226,6 +225,7 @@
     const id = trigger.dataset.menu;
     const menu = el(id);
     menu.innerHTML = menuItems(id);
+    if (id === "regions") syncRegions();
     menu.hidden = false;
     menu.scrollTop = 0;
     menu.querySelector("button,input").focus({ preventScroll: true });
@@ -236,37 +236,40 @@
     if (list.includes(value)) list.splice(list.indexOf(value), 1);
     else list.push(value);
   }
+  function syncRegions() {
+    el("regions").querySelector(".all").setAttribute("aria-pressed", !state.regions.length);
+    for (const box of el("regions").querySelectorAll("input")) {
+      if (box.dataset.check === "resort") {
+        box.checked = state.regions.includes(byId.get(box.value).region) && !state.off.includes(box.value);
+      } else {
+        const group = DATA.resorts.filter(r => onPass(r) && r.region === box.value);
+        const excluded = group.filter(r => state.off.includes(r.id)).length;
+        box.checked = state.regions.includes(box.value) && excluded === 0;
+        box.indeterminate = excluded > 0 && excluded < group.length;
+      }
+    }
+  }
   el("filters").addEventListener("change", e => {
     const { value, checked, dataset } = e.target;
     const key = dataset.check;
     if (key === "passes") {
-      if (state.passes.length > 1 || checked) toggle(state.passes, value);
-      e.target.checked = state.passes.includes(value);
+      toggle(state.passes, value);
     } else {
-      if (key === "all") {
-        state.regions = checked ? REGIONS.slice() : [];
-        state.off = [];
-      } else if (key === "regions") {
-        toggle(state.regions, value);
+      if (key === "regions") {
+        if (checked !== state.regions.includes(value)) toggle(state.regions, value);
         state.off = state.off.filter(id => byId.get(id).region !== value);
       } else if (key === "resort") {
         const r = byId.get(value);
-        if (!inRegion(r)) {
+        if (!state.regions.includes(r.region)) {
           state.regions.push(r.region);
-          state.off = state.off.filter(id => byId.get(id).region !== r.region);
           state.off.push(...DATA.resorts.filter(s => s.region === r.region && s !== r).map(s => s.id));
         } else toggle(state.off, value);
-      }
-      el("regions").querySelectorAll("input").forEach(box => {
-        if (box.dataset.check === "all") box.checked = !state.off.length && state.regions.length === REGIONS.length;
-        if (box.dataset.check === "resort") box.checked = inRegion(byId.get(box.value)) && !state.off.includes(box.value);
-        if (box.dataset.check === "regions") {
-          const group = DATA.resorts.filter(r => onPass(r) && r.region === box.value);
-          const num = group.filter(r => inRegion(r) && !state.off.includes(r.id)).length;
-          box.checked = num === group.length;
-          box.indeterminate = num > 0 && !box.checked;
+        if (!resorts().some(s => s.region === r.region)) {
+          toggle(state.regions, r.region);
+          state.off = state.off.filter(id => byId.get(id).region !== r.region);
         }
-      });
+      }
+      syncRegions();
     }
     update();
   });
@@ -291,7 +294,7 @@
       return { r, all, ranked };
     });
     limit = 6;
-    currentMonth = month(dates[0] + DAY);
+    if (!dates.some(f => month(f + DAY) === currentMonth)) currentMonth = month(dates[0] + DAY);
     render();
     persist();
   }
@@ -326,7 +329,7 @@
     el("count").textContent = state.plan.length;
     el("status").textContent = `${picks.length} resorts with available dates, ranked by ${el("order").textContent}`;
     if (!rows.length || (cards && !picks.length)) {
-      const message = !rows.length ? "No resorts selected for this pass." : rows[0].all[0].blocked === "Exceeds pass limit"
+      const message = !state.passes.length ? "Choose a season pass to see your resorts." : !rows.length ? "No resorts selected for this pass." : rows[0].all[0].blocked === "Exceeds pass limit"
         ? "Your pass doesn’t cover this many days. Try a shorter trip." : "No available weekends. Try different dates or a shorter trip.";
       el("matches").innerHTML = `<div class="empty">${message}<button id="reset">Reset filters</button></div>`;
     } else if (cards) {
@@ -337,6 +340,10 @@
 
   function cellValue(c) {
     return { score: c.score, powder: percent(c.powder), base: depth(c.base), quiet: crowdWord(100 - c.quiet * 100) }[metric()];
+  }
+  function dateHeading(f) {
+    const [m, days] = label(f).replace(" – ", "–").split(" ");
+    return `<th scope="col"><span>${m}</span> ${days}</th>`;
   }
   function renderCalendar() {
     const idx = windows.indexOf(currentMonth);
@@ -357,10 +364,10 @@
       </div>
       <div class="key">${legend[metric()]} <span>Best each weekend</span></div>
       <div class="table-scroll"><table>
-        <thead><tr><th scope="col">Resort</th>${columns.map(f => `<th scope="col">${label(f)}</th>`).join("")}</tr></thead>
+        <thead><tr><th scope="col">Resort</th>${columns.map(dateHeading).join("")}</tr></thead>
         <tbody>${monthly.map(({ r, days }) => `<tr>
           <th scope="row">${esc(r.name)}</th>
-          ${days.map((c, i) => `<td><button data-trip="${c.key}" class="${c[metric()] === best[i] ? "best" : ""}" ${c.blocked ? "disabled" : ""}>
+          ${days.map((c, i) => `<td><button data-trip="${c.key}" aria-label="${esc(r.name)}, ${label(c.f)}: ${c.blocked || cellValue(c)}" class="${c[metric()] === best[i] && !c.blocked ? "best" : ""}" ${c.blocked ? "disabled" : ""}>
           ${c.blocked || cellValue(c)}${saved(c) ? icon("bookmark") : ""}</button></td>`).join("")}
         </tr>`).join("")}</tbody>
       </table></div></div>`;
@@ -408,7 +415,8 @@
     const items = state.plan.map(p => {
       const c = evaluate(byId.get(p.r), p.f, p.n);
       trips.set(c.key, c);
-      counts[p.r] = (counts[p.r] || 0) + c.days.length;
+      counts[p.r] ??= new Set();
+      c.days.forEach(d => counts[p.r].add(d.t));
       return `<div class="item">
         <button data-trip="${c.key}"><img src="photos/${p.r}.webp" alt="">
           <span>${esc(c.r.name)}<small>${label(p.f, p.n)} · ${lengths[p.n]}</small></span>
@@ -416,7 +424,8 @@
     });
     list.innerHTML = `<div class="pad">${closeButton}<h2 id="list-title">Saved days</h2>
       ${items.length ? items.join("") + "<h3>Pass days planned</h3>" : "<p>Bookmark a weekend to see it here.</p>"}
-      ${Object.entries(counts).map(([id, days]) => {
+      ${Object.entries(counts).map(([id, dates]) => {
+        const days = dates.size;
         const r = byId.get(id);
         const cap = Math.max(0, ...state.passes.map(p => r.passes[p] === "u" ? Infinity : r.passes[p] || 0));
         return `<p class="usage">${esc(r.name)}<span>${days} ${days === 1 ? "day" : "days"} · ${!cap ? "Off pass" : cap === Infinity ? "Unlimited" : `${cap} allowed`}</span></p>`;
@@ -432,12 +441,15 @@
     }
     persist();
     if (el("detail").open) el("detail").close();
-    const focus = document.activeElement;
-    const selector = focus.dataset.trip ? `[data-trip="${focus.dataset.trip}"]` : `[data-save="${c.key}"]`;
-    if (el("list").open) showList();
-    render();
-    const root = el("list").open ? el("list") : el("results");
-    (root.querySelector(selector) || root.querySelector(".close"))?.focus({ preventScroll: true });
+    el("count").textContent = state.plan.length;
+    el("status").textContent = saved(c) ? "Saved dates" : "Removed from saved";
+    el("matches").querySelector(`[data-save="${c.key}"]`)?.setAttribute("aria-pressed", saved(c));
+    const cell = el("matches").querySelector(`td [data-trip="${c.key}"]`);
+    if (cell) cell.innerHTML = cellValue(c) + (saved(c) ? icon("bookmark") : "");
+    if (el("list").open) {
+      showList();
+      el("list").querySelector(".close").focus({ preventScroll: true });
+    }
   }
 
   document.addEventListener("click", e => {
@@ -449,6 +461,12 @@
     }
     const d = b.dataset;
     if (d.menu) toggleMenu(b);
+    else if (b.matches(".all")) {
+      state.regions = [];
+      state.off = [];
+      syncRegions();
+      update();
+    }
     else if (b.matches(".done")) closeMenu(true);
     else if (b.matches(".close")) b.closest("dialog").close();
     else if (d.about != null) el("about").showModal();
@@ -466,13 +484,17 @@
     } else if (d.step) {
       currentMonth = windows[windows.indexOf(currentMonth) + Number(d.step)];
       renderCalendar();
-      el("matches").querySelector(`[data-step="${d.step}"]:enabled, .month:not(:has([data-step="${d.step}"]:enabled)) button:enabled`)?.focus({ preventScroll: true });
+      const next = document.querySelector(`[data-step="${d.step}"]:enabled`) || document.querySelector("[data-step]:enabled");
+      next.focus({ preventScroll: true });
     } else if (b.id === "more") {
       limit += 6;
-      render();
+      const picks = rows.flatMap(row => row.ranked.slice(0, 1)).sort(compare);
+      document.querySelector(".cards").insertAdjacentHTML("beforeend", picks.slice(limit - 6, limit).map(card).join(""));
+      if (limit >= picks.length) b.remove();
       document.querySelectorAll(".pick")[limit - 6].focus({ preventScroll: true });
     } else if (b.id === "reset") {
-      Object.assign(state, { regions: REGIONS.slice(), off: [], when: "", trip: 2 });
+      if (!state.passes.length) state.passes = ["ikon"];
+      Object.assign(state, { regions: [], off: [], when: "", trip: 2 });
       update();
     }
   });

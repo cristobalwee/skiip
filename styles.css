@@ -22,6 +22,7 @@
   --ease: cubic-bezier(.22,.68,.18,1);
   color: var(--ink);
   font: 400 16px/1.4 "DM Sans", sans-serif;
+  font-optical-sizing: none;
   -webkit-font-smoothing: antialiased;
   scroll-behavior: smooth;
 }
@@ -59,7 +60,7 @@ main:focus { outline: 0; }
 .wrap { width: min(86%, 1220px); margin-inline: auto; }
 
 /* The skier stays to the right of the headline as the viewport changes. */
-header { position: relative; isolation: isolate; background: #e1ebf7; }
+header { position: relative; z-index: 2; background: #e1ebf7; }
 .scene, .scene::after { position: absolute; inset: 0; overflow: hidden; z-index: -1; }
 .scene img {
   position: absolute;
@@ -84,8 +85,8 @@ nav { gap: 32px; padding-top: 26px; font-size: 15px; }
 #count { font-size: 12px; background: var(--ink); border-radius: 20px; color: white; padding: 2px 6px; min-width: 21px; }
 nav [data-about]:hover, .title button:hover, footer :is(button,a):hover { color: var(--accent); }
 .intro { margin: clamp(46px, 4.6vw, 74px) 0 clamp(36px, 3.4vw, 54px); }
-h1 { font-size: clamp(60px, 6vw, 92px); letter-spacing: -.065em; font-weight: 420; line-height: .99; }
-h1 em { display: inline-block; font: italic 370 1.12em/.89 Newsreader, Georgia, serif; letter-spacing: -.055em; transform: translateY(.09em); }
+h1 { font-size: clamp(60px, 6vw, 92px); letter-spacing: -.055em; font-weight: 415; line-height: .99; }
+h1 em { display: inline-block; font: italic 360 1.12em/.89 Newsreader, Georgia, serif; font-variation-settings: "opsz" 40; letter-spacing: -.035em; transform: translateY(.09em); }
 .intro p { font-size: clamp(16px, 1.29vw, 19px); letter-spacing: -.018em; margin-top: 22px; color: #273f58; }
 header .wrap { padding-bottom: clamp(36px, 3.5vw, 54px); }
 
@@ -141,6 +142,7 @@ header .wrap { padding-bottom: clamp(36px, 3.5vw, 54px); }
 .menu button[aria-pressed=true] { color: var(--accent); background: var(--ice); }
 .menu button[aria-pressed=false] svg { visibility: hidden; }
 .menu .done { position: sticky; bottom: -8px; justify-content: center; color: var(--accent); background: white; border-top: 1px solid var(--line); border-radius: 0; }
+.menu button.all { width: 100%; }
 .month-option { position: relative; }
 .month-option > :first-child { width: calc(100% - 44px); }
 summary { list-style: none; position: absolute; top: 0; right: 0; }
@@ -150,7 +152,7 @@ details[open] { padding-left: 20px; color: var(--muted); }
 /* Results */
 main { padding-block: 42px 72px; min-height: 50vh; }
 .toolbar { justify-content: space-between; margin-bottom: 24px; }
-h2 { font-size: 34px; font-weight: 500; line-height: 1.15; letter-spacing: -.05em; }
+h2 { font-size: 34px; font-weight: 500; line-height: 1.15; letter-spacing: -.04em; }
 .title button { width: 38px; height: 38px; color: #6c7e92; margin-top: 5px; }
 .tools { gap: 25px; font-size: 14px; }
 .sort { gap: 8px; position: relative; font-weight: 500; }
@@ -177,7 +179,7 @@ h2 { font-size: 34px; font-weight: 500; line-height: 1.15; letter-spacing: -.05e
 .date svg { width: 16px; height: 16px; }
 .save, .close { width: 37px; height: 37px; }
 .card .save, .close { position: absolute; top: 16px; right: 16px; }
-.save[aria-pressed=true] svg, .saved:has(#count:not(:empty)) svg.filled { fill: currentColor; }
+.save[aria-pressed=true] svg { fill: currentColor; animation: bookmark .3s var(--ease); }
 .save[aria-pressed=true] { color: var(--accent); }
 .save:hover, .close:hover { background: var(--ice); color: var(--accent); }
 .location { position: absolute; z-index: 1; bottom: 18px; left: 21px; font-size: 14px; font-weight: 420; }
@@ -198,7 +200,8 @@ footer { font-size: 14px; color: var(--muted); border-top: 1px solid var(--line)
 footer span:first-child { margin-right: auto; }
 
 /* Calendar */
-.calendar { border-radius: 16px; border: 1px solid var(--line); padding: 20px; animation: enter .25s var(--ease); }
+.calendar { border-radius: 16px; border: 1px solid var(--line); padding: 20px; }
+.calendar, .cards { animation: enter .25s var(--ease); }
 .month, .key, .key span { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .month h3 { font-weight: 530; letter-spacing: -.03em; text-align: center; min-width: 170px; }
 .month button { padding: 8px; border-radius: 10px; }
@@ -247,13 +250,28 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
 .item img { object-fit: cover; height: 60px; width: 76px; border-radius: 9px; }
 .item small { display: block; color: var(--muted); font-weight: 430; margin-top: 3px; }
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+@keyframes bookmark { 45% { transform: scale(1.25); } }
 
+@media (min-width: 971px) and (max-height: 810px) {
+  nav { padding-top: 18px; }
+  .intro { margin: 32px 0; }
+  h1 { font-size: clamp(60px, 5.6vw, 75px); }
+  .intro p { margin-top: 17px; }
+  header .wrap { padding-bottom: 32px; }
+  main { padding-top: 32px; }
+  .toolbar { margin-bottom: 20px; }
+  .scene img { width: min(114%, 1630px); }
+}
 @media (max-width: 1150px) {
   .wrap { width: 91%; }
   [data-menu] { padding: 10px 11px; gap: 8px; }
   [data-menu] > svg:first-child { width: 21px; }
   .stats { padding-inline: 2%; }
   .stats span { font-size: 12px; }
+  .stats svg { margin-right: 3px; }
+}
+@media (min-width: 971px) and (max-width: 1070px) {
+  .stats svg { display: none; }
 }
 @media (max-width: 970px) {
   .cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -262,7 +280,7 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
   [data-menu] > svg:first-child { display: none; }
   [data-menu] strong { font-size: 15px; }
   #trip { left: auto; right: 0; }
-  .intro p { max-width: 350px; }
+  .intro p { max-width: 300px; }
   .scene img { left: 75%; }
   .primary { gap: 10px; padding-inline: 20px; }
 }
@@ -300,7 +318,7 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
   footer { flex-wrap: wrap; gap: 14px; }
   footer > span { width: 100%; }
   .calendar { padding: 10px; }
-  .calendar table { min-width: 475px; font-size: 13px; }
+  .calendar table { font-size: 13px; }
   .calendar thead { font-size: 12px; }
   .calendar th:first-child { width: 100px; }
   .calendar td { padding: 4px 2px; }
@@ -311,9 +329,10 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
   .other { font-size: 13px; }
 }
 @media (max-width: 580px) {
-  .scene img { width: 830px; top: 239px; left: 80%; }
+  .scene img { width: 860px; top: 239px; left: 79%; }
   .scene::after { background: linear-gradient(115deg, #edf4fbde 12%, #edf4fb9e 38%, transparent 62%); }
-  .intro { margin: 42px 0 54px; }
+  .intro { margin: 38px 0 56px; }
+  h1 { font-size: clamp(44px, 11.8vw, 56px); }
   .intro p { max-width: 220px; }
   nav { font-size: 13px; gap: 12px; }
   .brand { font-size: 27px; }
@@ -322,7 +341,7 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
   [data-menu] > svg:first-child { display: none; }
   .field:nth-child(even) { border-left: 1px solid var(--line); }
   .tools { width: 100%; justify-content: space-between; font-size: 13px; gap: 6px; }
-  .views button { width: 85px; gap: 5px; height: 32px; }
+  .views button { width: 90px; gap: 5px; height: 32px; }
   .sort { gap: 4px; }
   .cards { grid-template-columns: 1fr; }
   .photo { aspect-ratio: 1.78; }
@@ -330,13 +349,22 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
   .stats svg { display: inline; }
   .stats strong { font-size: 17px; }
   .stats { padding: 16px 3%; }
+  .calendar { padding-inline: 4px; }
+  .calendar th { padding-inline: 2px; }
+  .calendar th:first-child { width: 27%; padding-left: 4px; }
+  .calendar th span { display: block; white-space: nowrap; }
+  .calendar tbody th { font-size: 12px; }
+  .calendar td button { min-width: 40px; gap: 1px; flex-direction: column; }
+  .calendar td button:disabled { font-size: 11px; }
+  .calendar td button { font-size: 12px; }
 }
 @media (max-width: 380px) {
   .wrap { width: calc(100% - 28px); }
   .saved svg, .sort svg:first-child, .stats svg { display: none; }
   [data-menu] { padding-inline: 5px; }
-  .views button { width: 75px; }
-  .scene img { width: 740px; }
+  .views button { width: 68px; }
+  .views svg { display: none; }
+  .scene img { width: 770px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
