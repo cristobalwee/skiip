@@ -283,7 +283,7 @@
     const blocked = entry.blocked;
     const description = blocked || `${metrics[metric].unit}: ${value(entry)}`;
     return `<button class="day${entry.all.some(saved) ? " marked" : ""}" data-date="${t}" data-start="${t}"
-      aria-label="${wday(t)} ${label(t)}, ${description}" aria-haspopup="dialog">
+      tabindex="${t === GEN || date === 1 ? 0 : -1}" aria-label="${wday(t)} ${label(t)}, ${description}" aria-haspopup="dialog">
       <span>${date}${icon("bookmark")}</span>
       <strong data-level="${level(entry)}">${blocked ? "–" : value(entry)}</strong>
     </button>`;
@@ -321,7 +321,7 @@
             </div>
             <div class="week">${weekdays}</div>
           </div>
-          <div class="days" style="--first:${first}">${cells.join("")}</div>
+          <div class="days" role="group" aria-label="Trip starts. Use arrow keys to move by day or week." style="--first:${first}">${cells.join("")}</div>
         </section>`;
     }).join("")}</div>`;
   }
@@ -561,6 +561,10 @@
     if (openMenu && !openMenu.parentNode.contains(e.target)) closeMenu();
     const day = e.target;
     if (day.matches("[data-start]:focus-visible")) {
+      // Tab moves between months; arrow keys move the tab stop within a month.
+      const previous = day.parentNode.querySelector('[tabindex="0"]');
+      if (previous) previous.tabIndex = -1;
+      day.tabIndex = 0;
       day.scrollIntoView({ block: "nearest", behavior: "instant" });
       // Allow the focus scroll to dismiss the previous preview first.
       requestAnimationFrame(() => {

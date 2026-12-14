@@ -61,39 +61,39 @@
 </header>
 <main class="wrap" id="results" tabindex="-1">
   <div id="controls">
-  <div class="toolbar">
-    <div class="title">
-      <h2 id="heading">Ski calendar</h2>
-      <button data-about aria-label="How picks are ranked"><svg aria-hidden="true"><use href="#info"/></svg></button>
+    <div class="toolbar">
+      <div class="title">
+        <h2 id="heading">Ski calendar</h2>
+        <button data-about aria-label="How picks are ranked"><svg aria-hidden="true"><use href="#info"/></svg></button>
+      </div>
+      <div class="tools">
+        <div class="dropdown">
+          <button class="sort" data-menu="sortBy" aria-controls="sortBy" aria-expanded="false">
+            <svg aria-hidden="true"><use href="#sort"/></svg>
+            <span id="order">Best match</span>
+            <svg aria-hidden="true"><use href="#down"/></svg>
+          </button>
+          <div class="menu" id="sortBy" role="group" aria-label="Rank by" hidden></div>
+        </div>
+        <div class="views" role="group" aria-label="View">
+          <button data-view="calendar" aria-pressed="true"><svg aria-hidden="true"><use href="#calendar"/></svg>Calendar</button>
+          <button data-view="cards" aria-pressed="false"><svg aria-hidden="true"><use href="#grid"/></svg>Cards</button>
+        </div>
+      </div>
     </div>
-    <div class="tools">
+    <div class="context">
       <div class="dropdown">
-        <button class="sort" data-menu="sortBy" aria-controls="sortBy" aria-expanded="false">
-          <svg aria-hidden="true"><use href="#sort"/></svg>
-          <span id="order">Best match</span>
-          <svg aria-hidden="true"><use href="#down"/></svg>
-        </button>
-        <div class="menu" id="sortBy" role="group" aria-label="Rank by" hidden></div>
+        <button id="edit" data-menu="locations" aria-expanded="false" aria-controls="locations"><svg aria-hidden="true"><use href="#pin"/></svg><span id="scope"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
       </div>
-      <div class="views" role="group" aria-label="View">
-        <button data-view="calendar" aria-pressed="true"><svg aria-hidden="true"><use href="#calendar"/></svg>Calendar</button>
-        <button data-view="cards" aria-pressed="false"><svg aria-hidden="true"><use href="#grid"/></svg>Cards</button>
+      <div id="duration">
+        <span id="pass-name"></span> ·
+        <div class="dropdown">
+          <button data-menu="trip" aria-expanded="false" aria-controls="trip"><span id="length"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
+        </div>
+        <span id="period"></span>
       </div>
+      <label class="toggle"><input type="checkbox" id="weekend" role="switch">Prefer weekends</label>
     </div>
-  </div>
-  <div class="context">
-    <div class="dropdown">
-      <button id="edit" data-menu="locations" aria-expanded="false" aria-controls="locations"><svg aria-hidden="true"><use href="#pin"/></svg><span id="scope"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
-    </div>
-    <div id="duration">
-      <span id="pass-name"></span> ·
-      <div class="dropdown">
-        <button data-menu="trip" aria-expanded="false" aria-controls="trip"><span id="length"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
-      </div>
-      <span id="period"></span>
-    </div>
-    <label class="toggle"><input type="checkbox" id="weekend" role="switch">Prefer weekends</label>
-  </div>
   </div>
   <div id="status" role="status" class="sr"></div>
   <div id="matches"></div>
