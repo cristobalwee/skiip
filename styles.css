@@ -167,7 +167,7 @@ input:indeterminate + .tick svg { grid-area: 1/1; }
 
 /* Results */
 main { padding-block: 20px 72px; min-height: 50vh; --pin: var(--controls-height, 0px); }
-#controls { position: sticky; top: 0; padding: 22px 0; background: white; z-index: 2; }
+#controls { position: sticky; top: 0; padding: 22px 0; background: white; z-index: 1; }
 main:has(.calendar) #controls { border-bottom: 1px solid var(--line); }
 .toolbar { justify-content: space-between; margin-bottom: 14px; }
 .context, .toggle { display: flex; align-items: center; font-size: 14px; gap: 10px; }

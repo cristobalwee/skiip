@@ -578,7 +578,7 @@
   };
   function leaveDate(e) {
     const next = e.relatedTarget;
-    if (next && (preview.contains(next) || next.closest(".inspected"))) return;
+    if (next && (preview.contains(next) || next.closest?.(".inspected"))) return;
     hidePreview();
   }
   el("matches").onpointerout = e => {
@@ -587,7 +587,9 @@
   };
   preview.onpointerleave = leaveDate;
   window.addEventListener("resize", hidePreview);
-  window.addEventListener("scroll", hidePreview);
+  window.addEventListener("scroll", () => {
+    if (!hoverDay?.matches(":hover")) hidePreview();
+  });
   new ResizeObserver(() => {
     el("results").style.setProperty("--controls-height", `${el("controls").offsetHeight}px`);
   }).observe(el("controls"));
