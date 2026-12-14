@@ -84,7 +84,13 @@
     <div class="dropdown">
       <button id="edit" data-menu="locations" aria-expanded="false" aria-controls="locations"><svg aria-hidden="true"><use href="#pin"/></svg><span id="scope"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
     </div>
-    <span id="duration"></span>
+    <div id="duration">
+      <span id="pass-name"></span> ·
+      <div class="dropdown">
+        <button data-menu="trip" aria-expanded="false" aria-controls="trip"><span id="length"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
+      </div>
+      <span id="period"></span>
+    </div>
     <label class="toggle"><input type="checkbox" id="weekend" role="switch">Prefer weekends</label>
   </div>
   <div id="status" role="status" class="sr"></div>

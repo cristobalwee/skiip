@@ -11,10 +11,10 @@
   const season = createSeason(DATA);
   const { DAY, GEN, PASSES, STATES, REGIONS, months, month, wday, fmtDay, byId } = season;
   const metrics = {
-    score: { name: "Best match", unit: "Match / 100", format: String, icon: "star" },
-    powder: { name: "Most powder", unit: "Powder chance", format: percent, icon: "snow" },
-    base: { name: "Deepest base", unit: "Base depth", format: depth, icon: "mountain" },
-    quiet: { name: "Least crowded", unit: "Quiet / 100", format: v => Math.round(v * 100), icon: "crowds" }
+    score: { name: "Best match", unit: "Match / 100", icon: "star" },
+    powder: { name: "Most powder", unit: "Powder chance", factor: 100, suffix: "%", icon: "snow" },
+    base: { name: "Deepest base", unit: "Base depth", suffix: "″", icon: "mountain" },
+    quiet: { name: "Least crowded", unit: "Quiet / 100", factor: 100, icon: "crowds" }
   };
   let stored;
   try { stored = JSON.parse(localStorage.getItem("skiip")); } catch {}
@@ -28,12 +28,13 @@
   const available = () => DATA.resorts.filter(r => season.onPass(r, state.passes));
   const saved = c => state.plan.some(p => p.r === c.r.id && p.start === c.start && p.n === c.n);
   const lengthLabel = n => `${n} ${n === 1 ? "day" : "days"}`;
-  const value = c => c.blocked || metrics[metric].format(c[metric]);
+  const rounded = c => Math.round(c[metric] * (metrics[metric].factor || 1));
+  const value = c => c.blocked || `${rounded(c)}${metrics[metric].suffix || ""}`;
   let low, high;
   function level(c) {
     if (c.blocked) return "blocked";
     if (high === low) return 2;
-    return Math.min(5, Math.max(0, Math.floor(6 * (c[metric] - low) / (high - low))));
+    return Math.min(5, Math.max(0, Math.floor(6 * (rounded(c) - low) / (high - low))));
   }
   function label(start, n = state.trip) {
     const end = start + (n - 1) * DAY;
@@ -121,7 +122,9 @@
     el("when-value").textContent = state.when || "All season";
     el("trip-value").textContent = lengthLabel(state.trip);
     el("scope").textContent = name;
-    el("duration").textContent = `${pass} · ${lengthLabel(state.trip)}${view === "cards" ? ` · ${state.when || "All season"}` : ""}`;
+    el("pass-name").textContent = pass;
+    el("length").textContent = lengthLabel(state.trip);
+    el("period").textContent = view === "cards" ? ` · ${state.when || "All season"}` : "";
     el("weekend").checked = state.weekend;
     el("count").textContent = state.plan.length;
     el("heading").textContent = view === "calendar" ? "Ski calendar" : "Top trips";
@@ -202,7 +205,7 @@
     openMenu = trigger;
     const id = trigger.dataset.menu;
     const menu = el(id);
-    if (id === "locations") trigger.parentNode.append(menu);
+    if (id === "locations" || id === "trip") trigger.parentNode.append(menu);
     if (id !== "other") menu.innerHTML = menuItems(id);
     if (id === "locations") syncChecks();
     trigger.setAttribute("aria-expanded", "true");
@@ -252,16 +255,14 @@
   }
   function card(c, index) {
     const badge = `<span class="sticker">${icon(metrics[metric].icon)}${metrics[metric].name}</span>`;
-    const title = results.resorts.length === 1
-      ? `<span class="trip-date">${weekdays(c.start, c.n)}<strong>${label(c.start)}</strong></span>`
-      : `<span class="photo">
-          <img src="photos/${c.r.id}.webp" alt="" loading="lazy">
-          <span class="date">${icon("calendar")}${label(c.start)}</span>
-          <span class="location"><strong>${esc(c.r.name)}</strong>${icon("pin")}${STATES[c.r.state]} · ${weekdays(c.start, c.n)}</span>
-        </span>`;
+    const resort = results.resorts.length === 1 ? "" : `<span class="trip-resort">
+      <img src="photos/${c.r.id}.webp" alt="" loading="lazy">
+      <span><strong>${esc(c.r.name)}</strong>${STATES[c.r.state]}</span>
+    </span>`;
     return `<article class="card">
       <button class="pick" data-trip="${c.key}">
-        ${title}
+        <span class="trip-date">${weekdays(c.start, c.n)}<strong>${label(c.start)}</strong></span>
+        ${resort}
         ${stats(c)}
         <span class="card-score"><span>Match <b>${c.score}</b>/100</span>${index === 0 ? badge : icon("arrow")}</span>
       </button>
@@ -283,10 +284,10 @@
     if (!entry) return `<span class="day unavailable" aria-label="${fmtDay(t)}, outside planning window">${date}</span>`;
     const blocked = entry.blocked;
     const description = blocked || `${metrics[metric].unit}: ${value(entry)}`;
-    return `<button class="day" data-start="${t}" data-level="${level(entry)}"
+    return `<button class="day${entry.all.some(saved) ? " marked" : ""}" data-start="${t}" data-level="${level(entry)}"
       aria-label="${wday(t)} ${label(t)}, ${description}" aria-pressed="${t === preview}" ${blocked ? 'aria-disabled="true"' : ""}>
       <span>${date}</span><strong>${blocked ? "–" : value(entry)}</strong>
-      ${entry.all.some(saved) ? icon("bookmark") : ""}
+      ${icon("bookmark")}
     </button>`;
   }
   function calendar() {
@@ -294,8 +295,8 @@
     const days = [...results.calendar.values()].filter(d => month(d.start) === currentMonth);
     const eligible = days.filter(d => !d.blocked).sort((a, b) => b[metric] - a[metric]);
     const best = eligible[0];
-    low = eligible.at(-1)?.[metric];
-    high = best?.[metric];
+    low = best && rounded(eligible.at(-1));
+    high = best && rounded(best);
     preview = (best || days[0]).start;
     const first = new Date(preview);
     first.setUTCDate(1);
@@ -447,11 +448,7 @@
     el("status").textContent = saved(c) ? "Saved dates" : "Removed from saved";
     el("matches").querySelector(`[data-save="${c.key}"]`)?.setAttribute("aria-pressed", saved(c));
     const cell = el("matches").querySelector(`[data-start="${c.start}"]`);
-    if (cell) {
-      const marked = results.calendar.get(c.start).all.some(saved);
-      if (marked && !cell.querySelector("svg")) cell.insertAdjacentHTML("beforeend", icon("bookmark"));
-      if (!marked) cell.querySelector("svg")?.remove();
-    }
+    if (cell) cell.classList.toggle("marked", results.calendar.get(c.start).all.some(saved));
     if (el("list").open) showList();
   }
 
