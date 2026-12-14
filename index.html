@@ -37,7 +37,7 @@
     <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
-    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="magnifier" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
     <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 3 6.4 7 .9-5.1 4.9 1.3 7L12 18l-6.2 3.2 1.3-7L2 9.3l7-.9z"/></symbol>
   </defs>
 </svg>
@@ -81,7 +81,9 @@
     </div>
   </div>
   <div class="context">
-    <button id="edit" aria-label="Change resorts"><svg aria-hidden="true"><use href="#pin"/></svg><span id="scope"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
+    <div class="dropdown">
+      <button id="edit" data-menu="locations" aria-expanded="false" aria-controls="locations"><svg aria-hidden="true"><use href="#pin"/></svg><span id="scope"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
+    </div>
     <span id="duration"></span>
     <label class="toggle"><input type="checkbox" id="weekend" role="switch">Prefer weekends</label>
   </div>
@@ -100,7 +102,7 @@
     <p>Each date starts a trip of your chosen length. Scores average the resorts covered for the whole trip. Select a date to compare resorts or switch to Cards for up to 18 top trips, without overlapping dates at the same resort.</p>
     <h3>Best match</h3>
     <p>Scores out of 100 weigh snow conditions (60%) and quieter slopes (40%). Prefer weekends adds up to 15 points based on the share of Saturday and Sunday ski days. For other rankings it breaks ties.</p>
-    <p>Darker blue means better for the selected measure. Quiet scores run from 0 (packed) to 100 (empty). Stripes mean a blackout or pass limit. Gray dates are outside the planning window.</p>
+    <p>Darker blue means better within the displayed month. The key shows that month’s low and high. Quiet scores run from 0 (packed) to 100 (empty). Stripes mean a blackout or pass limit. Gray dates are outside the planning window.</p>
     <h3>Snow</h3>
     <p>Powder chance estimates the odds of at least one day with 6″ or more of fresh snow. Base depth is the average across your ski days.</p>
     <p>We use a snapshot of Open-Meteo forecasts for near dates and 20 winters of USDA SNOTEL data (2006–07 to 2025–26) for the rest. Historical snowfall is estimated from changes in snow water content near each resort.</p>

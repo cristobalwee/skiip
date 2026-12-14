@@ -11,10 +11,10 @@
   const season = createSeason(DATA);
   const { DAY, GEN, PASSES, STATES, REGIONS, months, month, wday, fmtDay, byId } = season;
   const metrics = {
-    score: { name: "Best match", unit: "Match / 100", format: String, levels: [30, 40, 50, 60, 75], icon: "star" },
-    powder: { name: "Most powder", unit: "Powder chance", format: percent, levels: [.08, .15, .25, .4, .6], icon: "snow" },
-    base: { name: "Deepest base", unit: "Base depth", format: depth, levels: [20, 35, 50, 65, 80], icon: "mountain" },
-    quiet: { name: "Least crowded", unit: "Quiet / 100", format: v => Math.round(v * 100), levels: [.3, .45, .55, .65, .75], icon: "crowds" }
+    score: { name: "Best match", unit: "Match / 100", format: String, icon: "star" },
+    powder: { name: "Most powder", unit: "Powder chance", format: percent, icon: "snow" },
+    base: { name: "Deepest base", unit: "Base depth", format: depth, icon: "mountain" },
+    quiet: { name: "Least crowded", unit: "Quiet / 100", format: v => Math.round(v * 100), icon: "crowds" }
   };
   let stored;
   try { stored = JSON.parse(localStorage.getItem("skiip")); } catch {}
@@ -29,7 +29,12 @@
   const saved = c => state.plan.some(p => p.r === c.r.id && p.start === c.start && p.n === c.n);
   const lengthLabel = n => `${n} ${n === 1 ? "day" : "days"}`;
   const value = c => c.blocked || metrics[metric].format(c[metric]);
-  const level = c => c.blocked ? "blocked" : metrics[metric].levels.filter(t => c[metric] >= t).length;
+  let low, high;
+  function level(c) {
+    if (c.blocked) return "blocked";
+    if (high === low) return 2;
+    return Math.min(5, Math.max(0, Math.floor(6 * (c[metric] - low) / (high - low))));
+  }
   function label(start, n = state.trip) {
     const end = start + (n - 1) * DAY;
     return n === 1 ? fmtDay(start) : `${fmtDay(start)} – ${month(start) === month(end) ? new Date(end).getUTCDate() : fmtDay(end)}`;
@@ -116,7 +121,7 @@
     el("when-value").textContent = state.when || "All season";
     el("trip-value").textContent = lengthLabel(state.trip);
     el("scope").textContent = name;
-    el("duration").textContent = `${pass} · ${lengthLabel(state.trip)}`;
+    el("duration").textContent = `${pass} · ${lengthLabel(state.trip)}${view === "cards" ? ` · ${state.when || "All season"}` : ""}`;
     el("weekend").checked = state.weekend;
     el("count").textContent = state.plan.length;
     el("heading").textContent = view === "calendar" ? "Ski calendar" : "Top trips";
@@ -143,7 +148,7 @@
         return `<div class="group">${check(region, "region", region, false)}
           ${resorts.map(r => check(r.name, "resort", r.id, false)).join("")}</div>`;
       });
-      return `<div class="search">${icon("search")}<input id="search" aria-label="Search resorts and regions" placeholder="Search resorts or regions" autocomplete="off"></div>
+      return `<div class="search">${icon("magnifier")}<input id="search" aria-label="Search resorts and regions" placeholder="Search resorts or regions" autocomplete="off"></div>
         ${option("All regions", !state.locations.length, 'class="all"')}
         ${groups.join("")}<p id="no-resorts" hidden>No matching resorts</p>${done}`;
     }
@@ -197,6 +202,7 @@
     openMenu = trigger;
     const id = trigger.dataset.menu;
     const menu = el(id);
+    if (id === "locations") trigger.parentNode.append(menu);
     if (id !== "other") menu.innerHTML = menuItems(id);
     if (id === "locations") syncChecks();
     trigger.setAttribute("aria-expanded", "true");
@@ -208,7 +214,7 @@
     menu.querySelector("button, input").focus({ preventScroll: true });
     menu.scrollIntoView({ block: "nearest" });
   }
-  el("filters").onchange = e => {
+  function changeFilter(e) {
     const { value, checked, dataset } = e.target;
     if (!dataset.check) return;
     if (dataset.check === "passes") {
@@ -221,7 +227,9 @@
       syncChecks();
     }
     update();
-  };
+  }
+  el("locations").onchange = changeFilter;
+  el("passes").onchange = changeFilter;
 
   function update() {
     results = season.build(state, metric);
@@ -244,13 +252,16 @@
   }
   function card(c, index) {
     const badge = `<span class="sticker">${icon(metrics[metric].icon)}${metrics[metric].name}</span>`;
-    return `<article class="card">
-      <button class="pick" data-trip="${c.key}">
-        <span class="photo">
+    const title = results.resorts.length === 1
+      ? `<span class="trip-date">${weekdays(c.start, c.n)}<strong>${label(c.start)}</strong></span>`
+      : `<span class="photo">
           <img src="photos/${c.r.id}.webp" alt="" loading="lazy">
           <span class="date">${icon("calendar")}${label(c.start)}</span>
           <span class="location"><strong>${esc(c.r.name)}</strong>${icon("pin")}${STATES[c.r.state]} · ${weekdays(c.start, c.n)}</span>
-        </span>
+        </span>`;
+    return `<article class="card">
+      <button class="pick" data-trip="${c.key}">
+        ${title}
         ${stats(c)}
         <span class="card-score"><span>Match <b>${c.score}</b>/100</span>${index === 0 ? badge : icon("arrow")}</span>
       </button>
@@ -259,7 +270,10 @@
   }
   function cards() {
     if (!results.picks.length) return `<div class="empty">No trips fit these dates and pass limits. Try a shorter trip or another month.<button id="reset">Reset filters</button></div>`;
-    return `<div class="cards">${results.picks.slice(0, count).map(card).join("")}</div>
+    const r = results.resorts[0];
+    const banner = results.resorts.length === 1 ? `<div class="destination">
+      <img src="photos/${r.id}.webp" alt=""><span class="location"><strong>${esc(r.name)}</strong>${icon("pin")}${STATES[r.state]}</span></div>` : "";
+    return `${banner}<div class="cards">${results.picks.slice(0, count).map(card).join("")}</div>
       ${results.picks.length > count ? `<button id="more">Show more trips ${icon("down")}</button>` : ""}`;
   }
 
@@ -278,7 +292,10 @@
   function calendar() {
     const idx = months.indexOf(currentMonth);
     const days = [...results.calendar.values()].filter(d => month(d.start) === currentMonth);
-    const best = days.filter(d => !d.blocked).sort((a, b) => b[metric] - a[metric])[0];
+    const eligible = days.filter(d => !d.blocked).sort((a, b) => b[metric] - a[metric]);
+    const best = eligible[0];
+    low = eligible.at(-1)?.[metric];
+    high = best?.[metric];
     preview = (best || days[0]).start;
     const first = new Date(preview);
     first.setUTCDate(1);
@@ -296,7 +313,7 @@
         <div class="week">${weekdays}</div>
         <div class="days" style="--first:${(first.getUTCDay() + 6) % 7 + 1}">${cells.join("")}</div>
         <div class="key"><span>${metrics[metric].unit}${state.trip > 1 ? ` · ${state.trip}-day starts` : ""}</span>
-          <span>Low ${levels} High</span>
+          ${best && low !== high ? `<span>${value(eligible.at(-1))} ${levels} ${value(best)}</span>` : ""}
           ${days.some(d => d.blocked) ? `<span><i data-level="blocked"></i>${days.find(d => d.blocked).blocked}</span>` : ""}
         </div>
       </section>
@@ -477,11 +494,7 @@
     else if (b.matches(".close")) dismiss(b.closest("dialog"));
     else if (d.about != null) reveal(el("about"));
     else if (b.id === "saved") showList();
-    else if (b.id === "edit") {
-      const trigger = document.querySelector('[data-menu="locations"]');
-      trigger.scrollIntoView({ block: "center", behavior: "instant" });
-      toggleMenu(trigger);
-    } else if (d.start) selectDay(b);
+    else if (d.start) selectDay(b);
     else if (d.trip) showDetail(results.trips.get(d.trip));
     else if (d.save) toggleSaved(results.trips.get(d.save));
     else if (d.other) {
