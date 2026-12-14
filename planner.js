@@ -299,7 +299,7 @@
     const scale = best && low !== high ? `<span>${value(eligible.at(-1))} ${levels} ${value(best)}</span>` : "";
     const monday = t => (new Date(t).getUTCDay() + 6) % 7;
     // Include the first partial week, but skip full weeks outside the season.
-    let t = GEN - monday(GEN) * DAY;
+    let t = GEN - Math.min(monday(GEN), new Date(GEN).getUTCDate() - 1) * DAY;
     return `<div class="calendar">${months.map((name, i) => {
       const [title, year] = name.split(" ");
       const first = monday(t) + 1;
@@ -311,14 +311,16 @@
         if (reason) blocked.add(reason);
       }
       return `<section class="month-grid" id="month-${i}" aria-labelledby="title-${i}" tabindex="-1">
-          <div class="month">
-            <h3 id="title-${i}">${title} <span>${year}</span></h3>
-            <div class="key">
-              ${[...blocked].map(reason => `<span><i data-level="blocked"></i>${reason}</span>`).join("")}
-              <span>${metrics[metric].unit}${state.trip > 1 ? ` · ${state.trip}-day starts` : ""}</span>${scale}
+          <div class="month-header">
+            <div class="month">
+              <h3 id="title-${i}">${title} <span>${year}</span></h3>
+              <div class="key">
+                ${[...blocked].map(reason => `<span><i data-level="blocked"></i>${reason}</span>`).join("")}
+                <span>${metrics[metric].unit}${state.trip > 1 ? ` · ${state.trip}-day starts` : ""}</span>${scale}
+              </div>
             </div>
+            <div class="week">${weekdays}</div>
           </div>
-          <div class="week">${weekdays}</div>
           <div class="days" style="--first:${first}">${cells.join("")}</div>
         </section>`;
     }).join("")}</div>`;
@@ -348,8 +350,10 @@
   }
   const preview = el("preview");
   let previewTimer;
+  let hoverDay;
   function hidePreview() {
     clearTimeout(previewTimer);
+    hoverDay = null;
     if (preview.hidden || preview.classList.contains("leaving")) return;
     el("matches").querySelectorAll(".inspected, .range").forEach(b => b.classList.remove("inspected", "range"));
     exit(preview, () => { preview.hidden = true; });
@@ -357,7 +361,7 @@
   function inspect(b) {
     hidePreview();
     const entry = results.calendar.get(Number(b.dataset.start));
-    if (!entry || openMenu || b.closest(".leaving")) return;
+    if (!entry || !b.isConnected || openMenu || b.closest(".leaving") || document.querySelector("dialog[open]")) return;
     b.classList.add("inspected");
     for (let i = 1; !entry.blocked && i < state.trip; i++) {
       document.querySelector(`[data-date="${entry.start + i * DAY}"]`)?.classList.add("range");
@@ -366,13 +370,16 @@
     reveal(preview);
     const rect = b.getBoundingClientRect();
     const width = preview.offsetWidth;
-    const height = preview.offsetHeight;
     const right = rect.right + width <= innerWidth - 12;
     const left = rect.left - width >= 12;
+    const above = rect.top > innerHeight - rect.bottom;
+    const space = above ? rect.top : innerHeight - rect.bottom;
+    preview.style.setProperty("--room", right || left ? "100dvh" : `${space}px`);
+    const height = preview.offsetHeight;
     const clamp = (x, max) => Math.max(12, Math.min(x, max - 12));
     const x = right ? rect.right : left ? rect.left - width : (rect.left + rect.right - width) / 2;
     const y = right || left ? (rect.top + rect.bottom - height) / 2
-      : rect.top > innerHeight - rect.bottom ? rect.top - height : rect.bottom;
+      : above ? rect.top - height : rect.bottom;
     preview.style.left = `${clamp(x, innerWidth - width)}px`;
     preview.style.top = `${clamp(y, innerHeight - height)}px`;
   }
@@ -542,7 +549,7 @@
       const days = { ArrowUp: -7, ArrowDown: 7, ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (!days) return;
       e.preventDefault();
-      document.querySelector(`[data-start="${Number(cell.dataset.start) + days * DAY}"]`)?.focus();
+      document.querySelector(`[data-start="${Number(cell.dataset.start) + days * DAY}"]`)?.focus({ preventScroll: true });
     }
     if (!openMenu || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault();
@@ -552,13 +559,21 @@
   });
   document.addEventListener("focusin", e => {
     if (openMenu && !openMenu.parentNode.contains(e.target)) closeMenu();
-    if (e.target.matches("[data-start]:focus-visible") && !document.querySelector("dialog[open]")) inspect(e.target);
-    else if (!preview.contains(e.target)) hidePreview();
+    const day = e.target;
+    if (day.matches("[data-start]:focus-visible")) {
+      day.scrollIntoView({ block: "nearest", behavior: "instant" });
+      // Allow the focus scroll to dismiss the previous preview first.
+      requestAnimationFrame(() => {
+        if (document.activeElement === day) inspect(day);
+      });
+    } else if (!preview.contains(day)) hidePreview();
   });
-  el("matches").onpointerover = e => {
+  // Scrolling under a stationary pointer shouldn't open a card.
+  el("matches").onpointermove = e => {
     const day = e.target.closest("[data-start]");
-    if (!day || e.pointerType === "touch" || day.contains(e.relatedTarget) || day.classList.contains("inspected")) return;
+    if (!day || e.pointerType === "touch" || day === hoverDay || day.classList.contains("inspected")) return;
     hidePreview();
+    hoverDay = day;
     previewTimer = setTimeout(() => inspect(day), 160);
   };
   function leaveDate(e) {
