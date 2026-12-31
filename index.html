@@ -37,11 +37,11 @@
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A skier carving through powder above a week of skiip calendar days, each with a match score.">
+<meta property="og:image:alt" content="A skier carving through powder beside the skiip headline, Find your best ski days.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Find your best ski days">
 <meta name="twitter:description" content="Snow and crowds for every day of the season, at resorts on your pass.">
-<meta name="twitter:image:alt" content="A skier carving through powder above a week of skiip calendar days, each with a match score.">
+<meta name="twitter:image:alt" content="A skier carving through powder beside the skiip headline, Find your best ski days.">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -69,6 +69,7 @@
     <symbol id="mark" viewBox="0 0 34 32"><path fill="currentColor" d="M0 30 14 2h8L8 30zm12 0L26 2h8L20 30z"/></symbol>
     <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21z"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="arrow-down" viewBox="0 0 24 24"><path d="M12 4v16m7-7-7 7-7-7"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="pass" viewBox="0 0 24 24"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v2m0 4v2m0 4v2" transform="rotate(-14 12 12)"/></symbol>
     <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5.5-8 12-8 12S4 15.5 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
@@ -102,7 +103,7 @@
     </div>
     <form id="filters" aria-label="Find ski days">
       <div id="fields"></div>
-      <button class="primary">Find days <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button class="primary">Find days <svg aria-hidden="true"><use href="#arrow-down"/></svg></button>
     </form>
   </div>
 </section>
@@ -183,5 +184,6 @@
 <dialog id="list" aria-labelledby="list-title"></dialog>
 <dialog id="breakdown" aria-labelledby="breakdown-title"></dialog>
 <dialog id="detail" aria-labelledby="detail-title"></dialog>
+<div id="dock" hidden></div>
 </body>
 </html>

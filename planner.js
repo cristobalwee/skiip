@@ -53,9 +53,13 @@
   function exit(node, finish) {
     pending.set(node, finish);
     node.classList.add("leaving");
-    const animations = node.getAnimations();
-    if (!animations.length) return complete();
-    Promise.allSettled(animations.map(a => a.finished)).then(complete);
+    // Wait a frame so the leaving transition is registered before we sample it.
+    requestAnimationFrame(() => {
+      if (pending.get(node) !== finish) return;
+      const animations = node.getAnimations();
+      if (!animations.length) return complete();
+      Promise.allSettled(animations.map(a => a.finished)).then(complete);
+    });
     function complete() {
       if (pending.get(node) !== finish) return;
       pending.delete(node);
@@ -203,18 +207,19 @@
   function placeMenu() {
     const menu = el(openMenu.dataset.menu);
     const field = openMenu.getBoundingClientRect();
-    const form = el("filters").getBoundingClientRect();
+    const docked = Boolean(openMenu.closest("#dock"));
+    const form = (docked ? el("dock") : el("filters")).getBoundingClientRect();
     const narrow = innerWidth <= 760;
-    const anchor = narrow ? field : form;
-    const gap = narrow ? 6 : 10;
-    menu.style.width = narrow ? `${form.width}px` : "";
+    const anchor = docked ? form : narrow ? field : form;
+    const gap = narrow || docked ? 8 : 10;
+    menu.style.width = narrow || docked ? `${form.width}px` : "";
     menu.style.maxHeight = "";
     menu.style.setProperty("--trigger", `${field.width}px`);
     const below = innerHeight - anchor.bottom - gap - 12;
     const above = anchor.top - gap - 12;
-    const up = menu.offsetHeight > below && above > below;
+    const up = docked || (menu.offsetHeight > below && above > below);
     menu.style.maxHeight = `${Math.min(menu.offsetHeight, up ? above : below)}px`;
-    const left = narrow ? form.left : Math.min(field.left, innerWidth - menu.offsetWidth - 12);
+    const left = narrow || docked ? form.left : Math.min(field.left, innerWidth - menu.offsetWidth - 12);
     menu.style.left = `${left}px`;
     menu.style.top = `${up ? anchor.top - gap - menu.offsetHeight : anchor.bottom + gap}px`;
   }
@@ -230,7 +235,7 @@
     if (id === "locations") syncChecks();
     trigger.setAttribute("aria-expanded", "true");
     menu.inert = false;
-    const floating = Boolean(trigger.closest("#filters"));
+    const floating = Boolean(trigger.closest("#filters, #dock"));
     menu.popover = floating ? "manual" : null;
     menu.removeAttribute("style");
     reveal(menu);
@@ -373,6 +378,7 @@
   }
   const preview = el("preview");
   const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const hoverable = matchMedia("(hover: hover) and (pointer: fine)");
   let hoverDay;
   let scrolledAt = 0;
   let leaveTimer;
@@ -462,7 +468,7 @@
   }
   function inspect(b) {
     const entry = results.calendar.get(Number(b.dataset.start));
-    if (!entry || !b.isConnected || openMenu || b.closest(".leaving") || document.querySelector("dialog[open]")) return hidePreview();
+    if (!entry || !b.isConnected || openMenu || b.closest(".leaving") || document.querySelector("dialog[open]") || (dismissed && b === dismissedDay)) return hidePreview();
     clearTimeout(leaveTimer);
     const from = previewing() && inspected();
     if (from === b) return;
@@ -573,6 +579,8 @@
   }
 
   function selectDay(b) {
+    dismissed = true;
+    dismissedDay = b;
     hidePreview();
     const entry = results.calendar.get(Number(b.dataset.start));
     if (!entry.blocked && entry.all.length === 1) return showDetail(entry.all[0]);
@@ -663,17 +671,19 @@
       day.scrollIntoView({ block: "nearest", behavior: "instant" });
       // Allow the focus scroll to dismiss the previous preview first.
       requestAnimationFrame(() => {
-        if (document.activeElement === day && day !== dismissedDay) inspect(day);
+        if (document.activeElement === day && day !== dismissedDay && !dismissed) inspect(day);
       });
     } else if (!preview.contains(day)) hidePreview();
   });
   // Dates sliding under the pointer mid-scroll shouldn't open a card.
   el("matches").onpointermove = e => {
     const day = e.target.closest("[data-start]");
-    if (!day || e.pointerType === "touch" || day === hoverDay || performance.now() - scrolledAt < 120) return;
+    if (!day || e.pointerType === "touch" || !hoverable.matches || day === hoverDay || performance.now() - scrolledAt < 120) return;
     hoverDay = day;
-    if (dismissed) dismissed = false;
-    else inspect(day);
+    if (dismissed && day === dismissedDay) return;
+    dismissed = false;
+    dismissedDay = null;
+    inspect(day);
   };
   // Crossing the gap between two dates keeps the card open; anywhere else ends the hover.
   function leaveDate(e) {
@@ -691,11 +701,35 @@
   };
   preview.onpointerenter = () => clearTimeout(leaveTimer);
   preview.onpointerleave = leaveDate;
+  const phone = matchMedia("(max-width: 760px)");
+  const dock = el("dock");
+  const context = document.querySelector(".context");
+  const sortDrop = document.querySelector(".tools > .dropdown");
+  const weekend = el("weekend").closest(".toggle");
+  const tools = document.querySelector(".tools");
+  const heading = document.querySelector(".heading");
+  function placeFilters() {
+    closeMenu();
+    if (phone.matches) dock.append(context, sortDrop, weekend);
+    else {
+      heading.after(context);
+      tools.prepend(weekend);
+      tools.insertBefore(sortDrop, tools.querySelector(".views"));
+    }
+    layer();
+  }
   function layer() {
     const edge = el("sheet").getBoundingClientRect().top;
     el("bar").classList.toggle("solid", edge <= el("bar").offsetHeight * .7);
-    if (!openMenu?.closest("#filters")) return;
-    if (edge < openMenu.getBoundingClientRect().bottom) closeMenu();
+    dock.hidden = !phone.matches;
+    document.body.classList.toggle("docked", phone.matches);
+    if (phone.matches) {
+      const show = edge < innerHeight * .72;
+      dock.classList.toggle("in", show);
+      if (!show && openMenu?.closest("#dock")) closeMenu();
+    } else dock.classList.remove("in");
+    if (!openMenu?.closest("#filters, #dock")) return;
+    if (openMenu.closest("#filters") && edge < openMenu.getBoundingClientRect().bottom) closeMenu();
     else placeMenu();
   }
   // A focused filter must not stay hidden behind the results sheet.
@@ -719,7 +753,8 @@
   new ResizeObserver(() => {
     el("hero").style.setProperty("--overflow", `${Math.min(0, innerHeight - el("hero").offsetHeight)}px`);
   }).observe(el("hero"));
-  layer();
+  phone.addEventListener("change", placeFilters);
+  placeFilters();
   el("weekend").onchange = e => {
     state.weekend = e.target.checked;
     update();
