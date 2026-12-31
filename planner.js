@@ -193,8 +193,30 @@
     const menu = el(trigger.dataset.menu);
     trigger.setAttribute("aria-expanded", "false");
     menu.inert = true;
-    exit(menu, () => { menu.hidden = true; });
+    exit(menu, () => {
+      if (menu.matches(":popover-open")) menu.hidePopover();
+      menu.hidden = true;
+    });
     if (focus) trigger.focus({ preventScroll: true });
+  }
+  // Hero menus open in the top layer because the results sheet paints over the hero.
+  function placeMenu() {
+    const menu = el(openMenu.dataset.menu);
+    const field = openMenu.getBoundingClientRect();
+    const form = el("filters").getBoundingClientRect();
+    const narrow = innerWidth <= 760;
+    const anchor = narrow ? field : form;
+    const gap = narrow ? 6 : 10;
+    menu.style.width = narrow ? `${form.width}px` : "";
+    menu.style.maxHeight = "";
+    menu.style.setProperty("--trigger", `${field.width}px`);
+    const below = innerHeight - anchor.bottom - gap - 12;
+    const above = anchor.top - gap - 12;
+    const up = menu.offsetHeight > below && above > below;
+    menu.style.maxHeight = `${Math.min(menu.offsetHeight, up ? above : below)}px`;
+    const left = narrow ? form.left : Math.min(field.left, innerWidth - menu.offsetWidth - 12);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${up ? anchor.top - gap - menu.offsetHeight : anchor.bottom + gap}px`;
   }
   function toggleMenu(trigger) {
     const same = openMenu === trigger;
@@ -208,12 +230,19 @@
     if (id === "locations") syncChecks();
     trigger.setAttribute("aria-expanded", "true");
     menu.inert = false;
+    const floating = Boolean(trigger.closest("#filters"));
+    menu.popover = floating ? "manual" : null;
+    menu.removeAttribute("style");
     reveal(menu);
+    if (floating) {
+      if (!menu.matches(":popover-open")) menu.showPopover();
+      placeMenu();
+    }
     menu.scrollTop = 0;
     const rect = trigger.getBoundingClientRect();
-    menu.classList.toggle("above", rect.bottom + menu.offsetHeight + 24 > innerHeight && rect.top > menu.offsetHeight + 24);
+    menu.classList.toggle("above", !floating && rect.bottom + menu.offsetHeight + 24 > innerHeight && rect.top > menu.offsetHeight + 24);
     menu.querySelector("button, input").focus({ preventScroll: true });
-    menu.scrollIntoView({ block: "nearest" });
+    if (!floating) menu.scrollIntoView({ block: "nearest" });
   }
   function changeFilter(e) {
     const { value, checked, dataset } = e.target;
@@ -279,49 +308,43 @@
   function cell(t) {
     const entry = results.calendar.get(t);
     const date = new Date(t).getUTCDate();
-    if (!entry) return `<span class="day unavailable" data-date="${t}" aria-label="${fmtDay(t)}, outside planning window">${date}</span>`;
-    const blocked = entry.blocked;
+    if (!entry) return `<span class="day unavailable" data-date="${t}" aria-label="${fmtDay(t)}, outside planning window"><span class="date">${date}</span></span>`;
+    const { blocked } = entry;
     const description = blocked || `${metrics[metric].unit}: ${value(entry)}`;
-    return `<button class="day${entry.all.some(saved) ? " marked" : ""}" data-date="${t}" data-start="${t}"
+    return `<button class="day${entry.all.some(saved) ? " marked" : ""}" data-level="${level(entry)}" data-date="${t}" data-start="${t}"
       tabindex="${t === GEN || date === 1 ? 0 : -1}" aria-label="${wday(t)} ${label(t)}, ${description}" aria-haspopup="dialog">
-      <span>${date}${icon("bookmark")}</span>
-      <strong data-level="${level(entry)}">${blocked ? "–" : value(entry)}</strong>
+      <span class="date">${date}</span>${icon("bookmark")}
+      <span class="score">${blocked ? `<span>${blocked}</span>` : `${icon(metrics[metric].icon)}${value(entry)}`}</span>
     </button>`;
   }
-  function calendar() {
+  function key() {
+    if (view !== "calendar" || !results.resorts.length) return "";
     const days = [...results.calendar.values()];
-    const eligible = days.filter(d => !d.blocked).sort((a, b) => b[metric] - a[metric]);
-    const best = eligible[0];
-    low = best && rounded(eligible.at(-1));
-    high = best && rounded(best);
+    const reasons = [...new Set(days.map(d => d.blocked).filter(Boolean))];
+    const levels = Array.from({ length: 6 }, (_, i) => `<i data-level="${i}"></i>`).join("");
+    const unit = metrics[metric].suffix || "";
+    return `${reasons.map(reason => `<span><i data-level="blocked"></i>${reason}</span>`).join("")}
+      <span>${icon(metrics[metric].icon)}${metrics[metric].unit}${state.trip > 1 ? ` · ${state.trip}-day starts` : ""}</span>
+      ${low < high ? `<span class="scale">${low}${unit}<span>${levels}</span>${high}${unit}</span>` : ""}`;
+  }
+  function calendar() {
+    const scores = [...results.calendar.values()].filter(d => !d.blocked).map(rounded);
+    low = Math.min(...scores);
+    high = Math.max(...scores);
     const weekdays = [1, 2, 3, 4, 5, 6, 0].map(i => `<span>${season.WD[i]}</span>`).join("");
-    const levels = Array.from({length: 6}, (_, i) => `<i data-level="${i}"></i>`).join("");
-    const scale = best && low !== high ? `<span>${value(eligible.at(-1))} ${levels} ${value(best)}</span>` : "";
     const monday = t => (new Date(t).getUTCDay() + 6) % 7;
     // Include the first partial week, but skip full weeks outside the season.
     let t = GEN - Math.min(monday(GEN), new Date(GEN).getUTCDate() - 1) * DAY;
-    return `<div class="calendar">${months.map((name, i) => {
+    return `<div class="calendar" data-metric="${metric}">${months.map((name, i) => {
       const [title, year] = name.split(" ");
-      const first = monday(t) + 1;
-      const cells = [];
-      const blocked = new Set();
-      for (; t <= season.SEASON_END && month(t) === name; t += DAY) {
-        cells.push(cell(t));
-        const reason = results.calendar.get(t)?.blocked;
-        if (reason) blocked.add(reason);
-      }
+      const cells = Array(monday(t)).fill('<span class="blank"></span>');
+      for (; t <= season.SEASON_END && month(t) === name; t += DAY) cells.push(cell(t));
       return `<section class="month-grid" id="month-${i}" aria-labelledby="title-${i}" tabindex="-1">
           <div class="month-header">
-            <div class="month">
-              <h3 id="title-${i}">${title} <span>${year}</span></h3>
-              <div class="key">
-                ${[...blocked].map(reason => `<span><i data-level="blocked"></i>${reason}</span>`).join("")}
-                <span>${metrics[metric].unit}${state.trip > 1 ? ` · ${state.trip}-day starts` : ""}</span>${scale}
-              </div>
-            </div>
+            <h3 id="title-${i}">${title} <span>${year}</span></h3>
             <div class="week">${weekdays}</div>
           </div>
-          <div class="days" role="group" aria-label="Trip starts. Use arrow keys to move by day or week." style="--first:${first}">${cells.join("")}</div>
+          <div class="days" role="group" aria-label="Trip starts. Use arrow keys to move by day or week.">${cells.join("")}</div>
         </section>`;
     }).join("")}</div>`;
   }
@@ -349,10 +372,9 @@
         <span class="rating" data-level="${level(c)}">${value(c)}</span>${icon("arrow")}</button>`).join("")}`).join("")}</div>`;
   }
   const preview = el("preview");
-  let previewTimer;
   let hoverDay;
+  let scrolledAt = 0;
   function hidePreview() {
-    clearTimeout(previewTimer);
     hoverDay = null;
     if (preview.hidden || preview.classList.contains("leaving")) return;
     el("matches").querySelectorAll(".inspected, .range").forEach(b => b.classList.remove("inspected", "range"));
@@ -389,6 +411,7 @@
     const html = !results.resorts.length ? `<div class="empty">Choose a season pass to see ski days.<button id="reset">Reset filters</button></div>`
       : view === "cards" ? cards() : calendar();
     replace(el("matches"), html, () => {
+      el("key").innerHTML = key();
       el("status").textContent = `${view === "cards" ? `${results.picks.length} top trips` : "Season calendar"}, ${locationName()}, ${metrics[metric].name}`;
       after?.();
     });
@@ -572,13 +595,12 @@
       });
     } else if (!preview.contains(day)) hidePreview();
   });
-  // Scrolling under a stationary pointer shouldn't open a card.
+  // Dates sliding under the pointer mid-scroll shouldn't open a card.
   el("matches").onpointermove = e => {
     const day = e.target.closest("[data-start]");
-    if (!day || e.pointerType === "touch" || day === hoverDay || day.classList.contains("inspected")) return;
-    hidePreview();
+    if (!day || e.pointerType === "touch" || day === hoverDay || day.classList.contains("inspected") || performance.now() - scrolledAt < 120) return;
+    inspect(day);
     hoverDay = day;
-    previewTimer = setTimeout(() => inspect(day), 160);
   };
   function leaveDate(e) {
     const next = e.relatedTarget;
@@ -590,13 +612,33 @@
     if (day && !day.contains(e.relatedTarget)) leaveDate(e);
   };
   preview.onpointerleave = leaveDate;
-  window.addEventListener("resize", hidePreview);
-  window.addEventListener("scroll", () => {
-    if (!hoverDay?.matches(":hover")) hidePreview();
+  function layer() {
+    const edge = el("sheet").getBoundingClientRect().top;
+    el("bar").classList.toggle("solid", edge <= el("bar").offsetHeight * .7);
+    if (!openMenu?.closest("#filters")) return;
+    if (edge < openMenu.getBoundingClientRect().bottom) closeMenu();
+    else placeMenu();
+  }
+  // A focused filter must not stay hidden behind the results sheet.
+  el("filters").addEventListener("focusin", e => {
+    if (e.target.getBoundingClientRect().bottom > el("sheet").getBoundingClientRect().top) scrollTo({ top: 0 });
   });
+  window.addEventListener("resize", () => {
+    hidePreview();
+    layer();
+  });
+  window.addEventListener("scroll", () => {
+    scrolledAt = performance.now();
+    layer();
+    if (!hoverDay?.matches(":hover")) hidePreview();
+  }, { passive: true });
   new ResizeObserver(() => {
     el("results").style.setProperty("--controls-height", `${el("controls").offsetHeight}px`);
   }).observe(el("controls"));
+  new ResizeObserver(() => {
+    el("hero").style.setProperty("--overflow", `${Math.min(0, innerHeight - el("hero").offsetHeight)}px`);
+  }).observe(el("hero"));
+  layer();
   el("weekend").onchange = e => {
     state.weekend = e.target.checked;
     update();

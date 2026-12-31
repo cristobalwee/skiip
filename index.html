@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>skiip — Find your best ski days</title>
 <meta name="description" content="Compare daily snow, crowds and pass access across Western US ski resorts for the 2026–27 season.">
+<link rel="preload" href="hero.jpg" as="image" fetchpriority="high">
 <link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<script>
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("intro");
+</script>
 <script defer src="skiip-data.js"></script>
 <script defer src="season.js"></script>
 <script defer src="planner.js"></script>
@@ -41,16 +45,18 @@
     <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 3 6.4 7 .9-5.1 4.9 1.3 7L12 18l-6.2 3.2 1.3-7L2 9.3l7-.9z"/></symbol>
   </defs>
 </svg>
-<header id="top">
-  <div class="scene"><img src="hero.jpg" fetchpriority="high" alt="A skier carving through powder in Hemsedal, Norway"></div>
+<header id="bar">
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>skiip</a>
+    <button data-about>How it works</button>
+    <button class="saved" id="saved"><svg aria-hidden="true"><use href="#bookmark"/></svg>Saved<span id="count">0</span></button>
+  </nav>
+</header>
+<section class="hero" id="hero" aria-labelledby="headline">
+  <div class="scene"><div class="photo"><img id="photo" src="hero.jpg" fetchpriority="high" alt="A skier carving through powder in Hemsedal, Norway"></div></div>
   <div class="wrap">
-    <nav aria-label="Main">
-      <a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>skiip</a>
-      <button data-about>How it works</button>
-      <button class="saved" id="saved"><svg aria-hidden="true"><use href="#bookmark"/></svg>Saved<span id="count">0</span></button>
-    </nav>
-    <div class="intro">
-      <h1>Find your best<br>ski days.</h1>
+    <div class="intro-copy">
+      <h1 id="headline"><span class="line"><span>Find your best</span></span> <span class="line"><span>ski days.</span></span></h1>
       <p>Compare snow and crowds at resorts on your pass.</p>
     </div>
     <form id="filters" aria-label="Find ski days">
@@ -58,28 +64,26 @@
       <button class="primary">Find days <svg aria-hidden="true"><use href="#arrow"/></svg></button>
     </form>
   </div>
-</header>
+</section>
+<script>
+  // The photo fades in once it has loaded; the rest of the intro doesn't wait for it.
+  (() => {
+    const root = document.documentElement;
+    const photo = document.getElementById("photo");
+    const finish = () => root.classList.remove("intro", "loaded");
+    photo.decode().then(() => scrollY > 80 ? finish() : root.classList.add("loaded"), finish);
+    photo.parentNode.addEventListener("animationend", e => e.animationName === "settle" && finish());
+  })();
+</script>
+<div class="sheet" id="sheet">
 <main class="wrap" id="results" tabindex="-1">
   <div id="controls">
-    <div class="toolbar">
+    <div class="heading">
       <div class="title">
         <h2 id="heading">Ski calendar</h2>
         <button data-about aria-label="How picks are ranked"><svg aria-hidden="true"><use href="#info"/></svg></button>
       </div>
-      <div class="tools">
-        <div class="dropdown">
-          <button class="sort" data-menu="sortBy" aria-controls="sortBy" aria-expanded="false">
-            <svg aria-hidden="true"><use href="#sort"/></svg>
-            <span id="order">Best match</span>
-            <svg aria-hidden="true"><use href="#down"/></svg>
-          </button>
-          <div class="menu" id="sortBy" role="group" aria-label="Rank by" hidden></div>
-        </div>
-        <div class="views" role="group" aria-label="View">
-          <button data-view="calendar" aria-pressed="true"><svg aria-hidden="true"><use href="#calendar"/></svg>Calendar</button>
-          <button data-view="cards" aria-pressed="false"><svg aria-hidden="true"><use href="#grid"/></svg>Cards</button>
-        </div>
-      </div>
+      <div class="key" id="key"></div>
     </div>
     <div class="context">
       <div class="dropdown">
@@ -92,27 +96,42 @@
         </div>
         <span id="period"></span>
       </div>
+    </div>
+    <div class="tools">
       <label class="toggle"><input type="checkbox" id="weekend" role="switch">Prefer weekends</label>
+      <div class="dropdown">
+        <button class="sort" data-menu="sortBy" aria-controls="sortBy" aria-expanded="false">
+          <svg aria-hidden="true"><use href="#sort"/></svg>
+          <span id="order">Best match</span>
+          <svg aria-hidden="true"><use href="#down"/></svg>
+        </button>
+        <div class="menu" id="sortBy" role="group" aria-label="Rank by" hidden></div>
+      </div>
+      <div class="views" role="group" aria-label="View">
+        <button data-view="calendar" aria-pressed="true"><svg aria-hidden="true"><use href="#calendar"/></svg>Calendar</button>
+        <button data-view="cards" aria-pressed="false"><svg aria-hidden="true"><use href="#grid"/></svg>Cards</button>
+      </div>
     </div>
   </div>
   <div id="status" role="status" class="sr"></div>
   <div id="matches"></div>
 </main>
-<aside id="preview" aria-label="Date breakdown" hidden></aside>
 <footer class="wrap">
   <span>2026–27 season · Data as of <span id="asof"></span></span>
   <button data-about>Data &amp; methodology</button>
   <a href="photos/credits.txt" target="_blank" rel="noopener">Photo credits</a>
 </footer>
+</div>
+<aside id="preview" aria-label="Date breakdown" hidden></aside>
 <dialog id="about" aria-labelledby="about-title">
   <div class="pad">
     <button class="close" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
     <h2 id="about-title">How it works</h2>
-    <p>Each date starts a trip of your chosen length. The colored score below it averages the resorts covered for the whole trip. Hover or select a date to compare resorts.</p>
+    <p>Each date starts a trip of your chosen length. The tile’s color and the small score under the date average the resorts covered for the whole trip. Hover or select a date to compare resorts.</p>
     <p>Choosing a start month takes you there in the calendar and limits Cards to trips starting that month. Cards show up to 18 top trips, without overlapping dates at the same resort.</p>
     <h3>Best match</h3>
     <p>Scores out of 100 weigh snow conditions (60%) and quieter slopes (40%). Prefer weekends adds up to 15 points based on the share of Saturday and Sunday ski days. For other rankings it breaks ties.</p>
-    <p>Darker blue means better across the season. The key shows the season’s low and high for your filters. Quiet scores run from 0 (packed) to 100 (empty). Stripes mean a blackout or pass limit. Gray dates are outside the planning window.</p>
+    <p>Deeper blue means better across the season. The key shows the season’s low and high for your filters. Quiet scores run from 0 (packed) to 100 (empty). Stripes mean a blackout or pass limit. Gray dates are outside the planning window.</p>
     <h3>Snow</h3>
     <p>Powder chance estimates the odds of at least one day with 6″ or more of fresh snow. Base depth is the average across your ski days.</p>
     <p>We use a snapshot of Open-Meteo forecasts for near dates and 20 winters of USDA SNOTEL data (2006–07 to 2025–26) for the rest. Historical snowfall is estimated from changes in snow water content near each resort.</p>
