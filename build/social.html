@@ -22,7 +22,7 @@ p { margin-top: .85em; font-size: var(--p); line-height: 1.3; font-weight: 450; 
 .l3 { background: #adc9ea; color: #0d305c; }
 .l5 { background: #1f5190; color: white; }
 body { --scrim: linear-gradient(100deg, #eff5fbeb 0%, #ecf3fbd9 24%, #eaf2fa88 44%, transparent 64%); }
-.og { --shelf: 172px; --photo: 1500px; --x: -48px; --y: -215px; --pad: 64px; --top: 46px; --logo: 42px; --gap: 42px; --h1: 88px; --p: 27px; --tile: 124px; --foot: 24px; --inset: 15px 16px; --date: 40px; --score: 23px; }
+.og { --shelf: 0px; --photo: 1580px; --x: -20px; --y: -118px; --pad: 64px; --top: 52px; --logo: 42px; --gap: 56px; --h1: 92px; --p: 28px; --tile: 124px; --foot: 24px; --inset: 15px 16px; --date: 40px; --score: 23px; }
 .square { --shelf: 214px; --photo: 1900px; --x: -720px; --y: -300px; --pad: 72px; --top: 68px; --logo: 58px; --gap: 60px; --h1: 136px; --p: 38px; --tile: 150px; --foot: 32px; --inset: 16px; --date: 44px; --score: 25px; --scrim: linear-gradient(transparent 38%, #e6f0fcd9 68%, #dbe9f9); }
 .story { --shelf: 460px; --photo: 2900px; --x: -1310px; --y: -160px; --pad: 72px; --top: 260px; --logo: 68px; --gap: 90px; --h1: 146px; --p: 42px; --tile: 160px; --foot: 260px; --inset: 18px 16px; --date: 46px; --score: 26px; --scrim: linear-gradient(transparent 46%, #e6f0fcd9 70%, #dbe9f9); }
 .icon { background: #10243e; color: white; display: grid; place-items: center; }
@@ -47,7 +47,7 @@ document.body.insertAdjacentHTML("beforeend", size === "icon" ? '<svg><use href=
   <div class="scene"><img src="../hero.jpg" alt=""></div>
   <div class="brand"><svg><use href="#mark"/></svg>skiip</div>
   <h1>Find your best<br>ski days.<p>Snow and crowds for every day of the<br>season, at resorts on your pass.</p></h1>
-  <div class="week">${week.map(([d, s, l]) => `<div class="day l${l}"><b>${d}</b><span><svg><use href="#star"/></svg>${s}</span></div>`).join("")}</div>`);
+  ${size === "og" ? "" : `<div class="week">${week.map(([d, s, l]) => `<div class="day l${l}"><b>${d}</b><span><svg><use href="#star"/></svg>${s}</span></div>`).join("")}</div>`}`);
 </script>
 </body>
 </html>

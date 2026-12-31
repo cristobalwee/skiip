@@ -120,7 +120,6 @@ h1 { font-size: clamp(60px, min(6.4vw, 13.5svh), 112px); letter-spacing: -.055em
 }
 #fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1; min-width: 0; }
 .dropdown { position: relative; }
-.field + .field::before { content: ""; width: 1px; position: absolute; left: 0; inset-block: 10px; background: var(--line); }
 .filter {
   width: calc(100% - 8px);
   margin: 0 4px;
@@ -138,7 +137,7 @@ h1 { font-size: clamp(60px, min(6.4vw, 13.5svh), 112px); letter-spacing: -.055em
 .primary { background: var(--ink); color: white; padding-inline: clamp(24px, 2.4vw, 56px); gap: 18px; border-radius: 12px; }
 .primary:hover { background: #1e416c; }
 .primary svg { transition: transform .24s var(--ease); }
-#filters .primary:hover svg { transform: translateX(4px); }
+#filters .primary:hover svg { transform: translateY(4px); }
 .menu {
   position: absolute;
   left: 0;
@@ -449,7 +448,6 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
   nav { gap: 12px; }
   .saved { padding: 8px; }
   .filter > svg:first-child { display: none; }
-  .field:nth-child(even) { border-left: 1px solid var(--line); }
   .sort { gap: 4px; }
   .cards { grid-template-columns: 1fr; }
   .location strong { font-size: 24px; }
@@ -521,7 +519,7 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
   .context [data-menu], .sort { min-height: 40px; }
   #duration { padding: 0; line-height: 40px; }
   .context .dropdown { position: static; }
-  .context .menu { width: 100% !important; left: 0; right: 0; top: calc(100% + 4px) !important; color: var(--ink); line-height: 1.4; }
+  .context .menu:not([popover]) { width: 100% !important; left: 0; right: 0; top: calc(100% + 4px) !important; color: var(--ink); line-height: 1.4; }
   .tools > .dropdown { grid-area: sort; justify-self: start; }
   #sortBy { left: 0; right: auto; top: calc(100% + 4px); }
   .toggle { grid-area: toggle; justify-self: end; margin: 0; gap: 8px; font-size: 14px; white-space: nowrap; }
@@ -550,6 +548,60 @@ dialog .primary { width: 100%; padding: 14px; gap: 8px; margin-top: 22px; }
   .day { scroll-margin-top: var(--bar); }
 }
 
+/* Floating filter dock on phones; planner.js moves the result filters into it. */
+#dock {
+  position: fixed;
+  z-index: 3;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr);
+  gap: 2px 8px;
+  padding: 8px 10px 10px;
+  background: white;
+  border-radius: 28px;
+  box-shadow: 0 16px 40px -16px #122a494d, 0 2px 10px #19324f14, inset 0 0 0 1px #e6edf4;
+  transform: translate3d(0, calc(100% + 28px), 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform .46s var(--ease), opacity .28s ease;
+}
+#dock.in {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+#dock > .context,
+#dock > .toggle,
+#dock > .dropdown { grid-area: auto; min-width: 0; }
+#dock .context { grid-column: 1 / -1; justify-content: space-between; gap: 8px; font-size: 14px; }
+#dock .context [data-menu], #dock .sort { min-height: 40px; }
+#dock #duration { padding: 0; min-width: 0; }
+#dock #period { display: none; }
+#dock .toggle { justify-self: end; margin: 0; gap: 8px; font-size: 14px; white-space: nowrap; }
+#dock > .dropdown { justify-self: start; }
+#dock .sort { justify-content: flex-start; }
+#dock .menu[popover] { width: auto; }
+#dock .menu { z-index: 5; }
+body.docked main { padding-bottom: 148px; }
+body.docked footer { padding-bottom: 148px; }
+body.docked #controls {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "title views" "key key";
+  align-items: center;
+  gap: 10px 16px;
+}
+body.docked .heading,
+body.docked .tools { display: contents; }
+body.docked .title { grid-area: title; }
+body.docked .views { grid-area: views; }
+body.docked .key { grid-area: key; justify-content: space-between; margin-top: 4px; }
+@media (min-width: 761px) {
+  #dock { display: none !important; }
+}
+
 /* Transitions are reversible; planner.js waits for exits before hiding/removing. */
 dialog, .menu, #matches, #preview, .panel {
   opacity: 1;
@@ -557,7 +609,7 @@ dialog, .menu, #matches, #preview, .panel {
   transition: opacity .18s ease, transform .22s var(--ease);
 }
 dialog::backdrop { background: #081d3959; backdrop-filter: blur(4px); transition: opacity .2s; }
-:is(#matches, #preview, dialog, .panel, .menu).leaving { pointer-events: none; opacity: 0; transform: translateY(6px); transition-duration: .14s; }
+:is(#matches, #preview, .panel, .menu).leaving, dialog.leaving { pointer-events: none; opacity: 0; transform: translateY(6px); transition-duration: .14s; }
 dialog.leaving::backdrop { opacity: 0; transition-duration: .14s; }
 #preview { transition-duration: .16s; --drift: -8px; }
 #preview.up { --drift: 8px; }
@@ -570,6 +622,45 @@ dialog.leaving::backdrop { opacity: 0; transition-duration: .14s; }
   dialog[open]::backdrop { opacity: 0; }
   .sticker { opacity: 0; transform: scale(.72) rotate(-6deg); }
 }
+@media (max-width: 760px) {
+  dialog {
+    width: 100%;
+    max-width: none;
+    max-height: min(92dvh, calc(100dvh - 12px));
+    margin: auto 0 0;
+    border-radius: 22px 22px 0 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    transform: translate3d(0, 0, 0);
+    transition: transform .42s var(--ease);
+    will-change: transform;
+  }
+  dialog::backdrop { backdrop-filter: none; }
+  dialog.long { width: 100%; }
+  dialog::before {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: 10px auto 0;
+    border-radius: 4px;
+    background: #c5d0dc;
+  }
+  dialog .pad { padding-top: 18px; padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+  dialog .panel { transition: none; transform: none; opacity: 1; }
+  dialog.leaving {
+    opacity: 1;
+    transform: translate3d(0, 100%, 0);
+    transition-property: transform;
+    transition-duration: .34s;
+    transition-timing-function: cubic-bezier(.4, 0, .2, 1);
+  }
+  dialog.leaving::backdrop { transition-duration: .28s; }
+  @starting-style {
+    dialog[open] { opacity: 1; transform: translate3d(0, 100%, 0); }
+    dialog[open] .panel { opacity: 1; transform: none; }
+  }
+}
 /* First load: the photo settles while the headline, filters and sheet arrive in turn. */
 .intro .photo { opacity: 0; }
 .intro.loaded .photo { animation: settle 1.5s var(--ease) forwards, fade .6s ease forwards; }
@@ -578,7 +669,7 @@ dialog.leaving::backdrop { opacity: 0; transition-duration: .14s; }
 .intro .line + .line > span { animation-delay: .1s; }
 .intro .intro-copy p { animation: rise .75s var(--ease) .2s backwards, fade .5s ease .2s backwards; }
 .intro #filters { animation: rise .8s var(--ease) .24s backwards, fade .45s ease .24s backwards; }
-.intro .sheet { animation: rise .8s var(--ease) .1s backwards; --from: var(--peek); }
+.intro .sheet { animation: rise .8s var(--ease) .38s backwards; --from: var(--peek); }
 .intro nav > * { animation: rise .7s var(--ease) .1s backwards, fade .45s ease .1s backwards; --from: -10px; }
 .intro nav > :nth-child(2) { animation-delay: .14s; }
 .intro nav > :nth-child(3) { animation-delay: .18s; }
