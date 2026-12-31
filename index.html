@@ -4,7 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>skiip — Find your best ski days</title>
-<meta name="description" content="Compare daily snow, crowds and pass access across Western US ski resorts for the 2026–27 season.">
+<meta name="description" content="Compare snow, crowds and pass access for every day of the 2026–27 season at 26 Western US ski resorts, and find the best days for your trip.">
+<meta name="theme-color" content="#e1ebf7">
+<!-- site-url: written by build/site_url.py -->
+<link rel="canonical" href="https://skiip.netlify.app/">
+<meta property="og:url" content="https://skiip.netlify.app/">
+<meta property="og:image" content="https://skiip.netlify.app/social/og.jpg">
+<meta name="twitter:image" content="https://skiip.netlify.app/social/og.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "skiip",
+  "url": "https://skiip.netlify.app/",
+  "image": "https://skiip.netlify.app/social/og.jpg",
+  "description": "Compare snow, crowds and pass access for every day of the 2026–27 season at 26 Western US ski resorts, and find the best days for your trip.",
+  "applicationCategory": "TravelApplication",
+  "operatingSystem": "Any",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+</script>
+<!-- /site-url -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="skiip">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Find your best ski days">
+<meta property="og:description" content="Snow and crowds for every day of the season, at resorts on your pass.">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A skier carving through powder above a week of skiip calendar days, each with a match score.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Find your best ski days">
+<meta name="twitter:description" content="Snow and crowds for every day of the season, at resorts on your pass.">
+<meta name="twitter:image:alt" content="A skier carving through powder above a week of skiip calendar days, each with a match score.">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="hero.jpg" as="image" fetchpriority="high">
 <link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
@@ -108,8 +149,8 @@
         <div class="menu" id="sortBy" role="group" aria-label="Rank by" hidden></div>
       </div>
       <div class="views" role="group" aria-label="View">
-        <button data-view="calendar" aria-pressed="true"><svg aria-hidden="true"><use href="#calendar"/></svg>Calendar</button>
-        <button data-view="cards" aria-pressed="false"><svg aria-hidden="true"><use href="#grid"/></svg>Cards</button>
+        <button data-view="calendar" aria-pressed="true"><svg aria-hidden="true"><use href="#calendar"/></svg><span>Calendar</span></button>
+        <button data-view="cards" aria-pressed="false"><svg aria-hidden="true"><use href="#grid"/></svg><span>Cards</span></button>
       </div>
     </div>
   </div>
