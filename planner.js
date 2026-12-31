@@ -21,9 +21,7 @@
   const state = season.restore(stored || {});
   let view = "calendar";
   let metric = "score";
-  let currentMonth = state.when || months[0];
   let results;
-  let preview;
   let count = 6;
   const available = () => DATA.resorts.filter(r => season.onPass(r, state.passes));
   const saved = c => state.plan.some(p => p.r === c.r.id && p.start === c.start && p.n === c.n);
@@ -234,11 +232,11 @@
   el("locations").onchange = changeFilter;
   el("passes").onchange = changeFilter;
 
-  function update() {
-    results = season.build(state, metric);
+  function update(after) {
+    // A month is a jump target in the continuous calendar and a filter in Cards.
+    results = season.build(view === "calendar" ? { ...state, when: "" } : state, metric);
     count = 6;
-    if (state.when) currentMonth = state.when;
-    render();
+    render(after);
     persist();
   }
 
@@ -281,45 +279,51 @@
   function cell(t) {
     const entry = results.calendar.get(t);
     const date = new Date(t).getUTCDate();
-    if (!entry) return `<span class="day unavailable" aria-label="${fmtDay(t)}, outside planning window">${date}</span>`;
+    if (!entry) return `<span class="day unavailable" data-date="${t}" aria-label="${fmtDay(t)}, outside planning window">${date}</span>`;
     const blocked = entry.blocked;
     const description = blocked || `${metrics[metric].unit}: ${value(entry)}`;
-    return `<button class="day${entry.all.some(saved) ? " marked" : ""}" data-start="${t}" data-level="${level(entry)}"
-      aria-label="${wday(t)} ${label(t)}, ${description}" aria-pressed="${t === preview}" ${blocked ? 'aria-disabled="true"' : ""}>
-      <span>${date}</span><strong>${blocked ? "–" : value(entry)}</strong>
-      ${icon("bookmark")}
+    return `<button class="day${entry.all.some(saved) ? " marked" : ""}" data-date="${t}" data-start="${t}"
+      tabindex="${t === GEN || date === 1 ? 0 : -1}" aria-label="${wday(t)} ${label(t)}, ${description}" aria-haspopup="dialog">
+      <span>${date}${icon("bookmark")}</span>
+      <strong data-level="${level(entry)}">${blocked ? "–" : value(entry)}</strong>
     </button>`;
   }
   function calendar() {
-    const idx = months.indexOf(currentMonth);
-    const days = [...results.calendar.values()].filter(d => month(d.start) === currentMonth);
+    const days = [...results.calendar.values()];
     const eligible = days.filter(d => !d.blocked).sort((a, b) => b[metric] - a[metric]);
     const best = eligible[0];
     low = best && rounded(eligible.at(-1));
     high = best && rounded(best);
-    preview = (best || days[0]).start;
-    const first = new Date(preview);
-    first.setUTCDate(1);
-    const cells = [];
-    for (let t = first.getTime(); month(t) === currentMonth; t += DAY) cells.push(cell(t));
     const weekdays = [1, 2, 3, 4, 5, 6, 0].map(i => `<span>${season.WD[i]}</span>`).join("");
     const levels = Array.from({length: 6}, (_, i) => `<i data-level="${i}"></i>`).join("");
-    return `<div class="calendar">
-      <section class="month-grid" aria-label="Trip start dates">
-        <div class="month">
-          <button data-step="-1" aria-label="Previous month" ${!idx ? "disabled" : ""}>${icon("down")}</button>
-          <h3>${currentMonth}</h3>
-          <button data-step="1" aria-label="Next month" ${idx === months.length - 1 ? "disabled" : ""}>${icon("down")}</button>
-        </div>
-        <div class="week">${weekdays}</div>
-        <div class="days" style="--first:${(first.getUTCDay() + 6) % 7 + 1}">${cells.join("")}</div>
-        <div class="key"><span>${metrics[metric].unit}${state.trip > 1 ? ` · ${state.trip}-day starts` : ""}</span>
-          ${best && low !== high ? `<span>${value(eligible.at(-1))} ${levels} ${value(best)}</span>` : ""}
-          ${days.some(d => d.blocked) ? `<span><i data-level="blocked"></i>${days.find(d => d.blocked).blocked}</span>` : ""}
-        </div>
-      </section>
-      <aside id="preview" aria-label="Date breakdown">${breakdown(results.calendar.get(preview))}</aside>
-    </div>`;
+    const scale = best && low !== high ? `<span>${value(eligible.at(-1))} ${levels} ${value(best)}</span>` : "";
+    const monday = t => (new Date(t).getUTCDay() + 6) % 7;
+    // Include the first partial week, but skip full weeks outside the season.
+    let t = GEN - Math.min(monday(GEN), new Date(GEN).getUTCDate() - 1) * DAY;
+    return `<div class="calendar">${months.map((name, i) => {
+      const [title, year] = name.split(" ");
+      const first = monday(t) + 1;
+      const cells = [];
+      const blocked = new Set();
+      for (; t <= season.SEASON_END && month(t) === name; t += DAY) {
+        cells.push(cell(t));
+        const reason = results.calendar.get(t)?.blocked;
+        if (reason) blocked.add(reason);
+      }
+      return `<section class="month-grid" id="month-${i}" aria-labelledby="title-${i}" tabindex="-1">
+          <div class="month-header">
+            <div class="month">
+              <h3 id="title-${i}">${title} <span>${year}</span></h3>
+              <div class="key">
+                ${[...blocked].map(reason => `<span><i data-level="blocked"></i>${reason}</span>`).join("")}
+                <span>${metrics[metric].unit}${state.trip > 1 ? ` · ${state.trip}-day starts` : ""}</span>${scale}
+              </div>
+            </div>
+            <div class="week">${weekdays}</div>
+          </div>
+          <div class="days" role="group" aria-label="Trip starts. Use arrow keys to move by day or week." style="--first:${first}">${cells.join("")}</div>
+        </section>`;
+    }).join("")}</div>`;
   }
   function breakdown(entry, dialog = false) {
     const { start, all, blocked } = entry;
@@ -344,27 +348,48 @@
         <img src="photos/${c.r.id}.webp" alt="">${esc(c.r.name)}
         <span class="rating" data-level="${level(c)}">${value(c)}</span>${icon("arrow")}</button>`).join("")}`).join("")}</div>`;
   }
-  function markRange() {
-    document.querySelectorAll(".day[data-start]").forEach(b => {
-      const t = Number(b.dataset.start);
-      b.setAttribute("aria-pressed", t === preview);
-      b.classList.toggle("range", t > preview && t < preview + state.trip * DAY && !results.calendar.get(preview).blocked);
-    });
+  const preview = el("preview");
+  let previewTimer;
+  let hoverDay;
+  function hidePreview() {
+    clearTimeout(previewTimer);
+    hoverDay = null;
+    if (preview.hidden || preview.classList.contains("leaving")) return;
+    el("matches").querySelectorAll(".inspected, .range").forEach(b => b.classList.remove("inspected", "range"));
+    exit(preview, () => { preview.hidden = true; });
   }
   function inspect(b) {
-    const t = Number(b.dataset.start);
-    if (t === preview || !results.calendar.has(t)) return;
-    preview = t;
-    markRange();
-    replace(el("preview"), breakdown(results.calendar.get(t)));
+    hidePreview();
+    const entry = results.calendar.get(Number(b.dataset.start));
+    if (!entry || !b.isConnected || openMenu || b.closest(".leaving") || document.querySelector("dialog[open]")) return;
+    b.classList.add("inspected");
+    for (let i = 1; !entry.blocked && i < state.trip; i++) {
+      document.querySelector(`[data-date="${entry.start + i * DAY}"]`)?.classList.add("range");
+    }
+    preview.innerHTML = `<div class="bubble">${breakdown(entry)}</div>`;
+    reveal(preview);
+    const rect = b.getBoundingClientRect();
+    const width = preview.offsetWidth;
+    const right = rect.right + width <= innerWidth - 12;
+    const left = rect.left - width >= 12;
+    const above = rect.top > innerHeight - rect.bottom;
+    const space = above ? rect.top : innerHeight - rect.bottom;
+    preview.style.setProperty("--room", right || left ? "100dvh" : `${space}px`);
+    const height = preview.offsetHeight;
+    const clamp = (x, max) => Math.max(12, Math.min(x, max - 12));
+    const x = right ? rect.right : left ? rect.left - width : (rect.left + rect.right - width) / 2;
+    const y = right || left ? (rect.top + rect.bottom - height) / 2
+      : above ? rect.top - height : rect.bottom;
+    preview.style.left = `${clamp(x, innerWidth - width)}px`;
+    preview.style.top = `${clamp(y, innerHeight - height)}px`;
   }
   function render(after) {
+    hidePreview();
     sync();
     const html = !results.resorts.length ? `<div class="empty">Choose a season pass to see ski days.<button id="reset">Reset filters</button></div>`
       : view === "cards" ? cards() : calendar();
     replace(el("matches"), html, () => {
-      if (view === "calendar" && results.resorts.length) markRange();
-      el("status").textContent = `${view === "cards" ? `${results.picks.length} top trips` : currentMonth}, ${locationName()}, ${metrics[metric].name}`;
+      el("status").textContent = `${view === "cards" ? `${results.picks.length} top trips` : "Season calendar"}, ${locationName()}, ${metrics[metric].name}`;
       after?.();
     });
   }
@@ -453,25 +478,17 @@
   }
 
   function selectDay(b) {
-    inspect(b);
-    const entry = results.calendar.get(preview);
-    if (entry.blocked) return;
-    if (entry.all.length === 1) return showDetail(entry.all[0]);
+    hidePreview();
+    const entry = results.calendar.get(Number(b.dataset.start));
+    if (!entry.blocked && entry.all.length === 1) return showDetail(entry.all[0]);
     const box = el("breakdown");
     box.innerHTML = `<div class="pad">${closeButton}${breakdown(entry, true)}</div>`;
     reveal(box);
   }
-  function moveMonth(step) {
-    currentMonth = months[months.indexOf(currentMonth) + step];
-    if (state.when) {
-      state.when = currentMonth;
-      results = season.build(state, metric);
-      persist();
-    }
-    render(() => {
-      const next = document.querySelector(`[data-step="${step}"]:enabled`) || document.querySelector("[data-step]:enabled");
-      next?.focus({ preventScroll: true });
-    });
+  function goToResults() {
+    const target = el(`month-${months.indexOf(state.when)}`) || el("results");
+    target.focus({ preventScroll: true });
+    target.scrollIntoView();
   }
   document.addEventListener("click", e => {
     if (!e.target.closest(".dropdown")) closeMenu();
@@ -492,7 +509,13 @@
     else if (d.about != null) reveal(el("about"));
     else if (b.id === "saved") showList();
     else if (d.start) selectDay(b);
-    else if (d.trip) showDetail(results.trips.get(d.trip));
+    else if (d.trip) {
+      if (preview.contains(b)) {
+        el("matches").querySelector(".inspected")?.focus({ preventScroll: true });
+        hidePreview();
+      }
+      showDetail(results.trips.get(d.trip));
+    }
     else if (d.save) toggleSaved(results.trips.get(d.save));
     else if (d.other) {
       closeMenu();
@@ -505,19 +528,18 @@
       update();
     } else if (d.view && view !== d.view) {
       view = d.view;
-      render();
-    } else if (d.step) moveMonth(Number(d.step));
-    else if (b.id === "more") {
+      update(goToResults);
+    } else if (b.id === "more") {
       const start = count;
       count += 6;
       render(() => document.querySelectorAll(".pick")[start]?.focus({ preventScroll: true }));
     } else if (b.id === "reset") {
       Object.assign(state, season.restore({ plan: state.plan }));
-      currentMonth = months[0];
       update();
     }
   });
   document.addEventListener("keydown", e => {
+    if (e.key === "Escape") hidePreview();
     if (e.key === "Escape" && openMenu) {
       e.preventDefault();
       closeMenu(true);
@@ -527,7 +549,7 @@
       const days = { ArrowUp: -7, ArrowDown: 7, ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (!days) return;
       e.preventDefault();
-      document.querySelector(`[data-start="${Number(cell.dataset.start) + days * DAY}"]`)?.focus();
+      document.querySelector(`[data-start="${Number(cell.dataset.start) + days * DAY}"]`)?.focus({ preventScroll: true });
     }
     if (!openMenu || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault();
@@ -537,12 +559,44 @@
   });
   document.addEventListener("focusin", e => {
     if (openMenu && !openMenu.parentNode.contains(e.target)) closeMenu();
-    if (e.target.matches("[data-start]")) inspect(e.target);
+    const day = e.target;
+    if (day.matches("[data-start]:focus-visible")) {
+      // Tab moves between months; arrow keys move the tab stop within a month.
+      const previous = day.parentNode.querySelector('[tabindex="0"]');
+      if (previous) previous.tabIndex = -1;
+      day.tabIndex = 0;
+      day.scrollIntoView({ block: "nearest", behavior: "instant" });
+      // Allow the focus scroll to dismiss the previous preview first.
+      requestAnimationFrame(() => {
+        if (document.activeElement === day) inspect(day);
+      });
+    } else if (!preview.contains(day)) hidePreview();
   });
-  el("matches").onpointerover = e => {
+  // Scrolling under a stationary pointer shouldn't open a card.
+  el("matches").onpointermove = e => {
     const day = e.target.closest("[data-start]");
-    if (day && e.pointerType !== "touch" && !day.closest(".leaving")) inspect(day);
+    if (!day || e.pointerType === "touch" || day === hoverDay || day.classList.contains("inspected")) return;
+    hidePreview();
+    hoverDay = day;
+    previewTimer = setTimeout(() => inspect(day), 160);
   };
+  function leaveDate(e) {
+    const next = e.relatedTarget;
+    if (next && (preview.contains(next) || next.closest?.(".inspected"))) return;
+    hidePreview();
+  }
+  el("matches").onpointerout = e => {
+    const day = e.target.closest("[data-start]");
+    if (day && !day.contains(e.relatedTarget)) leaveDate(e);
+  };
+  preview.onpointerleave = leaveDate;
+  window.addEventListener("resize", hidePreview);
+  window.addEventListener("scroll", () => {
+    if (!hoverDay?.matches(":hover")) hidePreview();
+  });
+  new ResizeObserver(() => {
+    el("results").style.setProperty("--controls-height", `${el("controls").offsetHeight}px`);
+  }).observe(el("controls"));
   el("weekend").onchange = e => {
     state.weekend = e.target.checked;
     update();
@@ -550,8 +604,7 @@
   el("filters").onsubmit = e => {
     e.preventDefault();
     closeMenu();
-    el("results").focus({ preventScroll: true });
-    el("results").scrollIntoView();
+    goToResults();
   };
   el("asof").textContent = `${fmtDay(GEN)}, ${new Date(GEN).getUTCFullYear()}`;
   update();
