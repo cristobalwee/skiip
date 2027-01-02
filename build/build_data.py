@@ -13,7 +13,7 @@ STATES = "CO,UT,CA,NV,WY,MT,ID,NM,WA"
 FIRST_SEASON = 2006
 LAST_SEASON = 2025
 CLIM_START = (11, 20)
-CLIM_DAYS = 162
+CLIM_DAYS = 199  # through June 6, the latest projected closing date
 TODAY = date.today()
 
 
@@ -126,7 +126,7 @@ def main():
     for r in resorts:
         cost, st, dist = pick_station(r, stations)
         ratio = 10 if r["state"] in ("CA", "WA") else 12
-        s = series(st["stationTriplet"], f"{FIRST_SEASON}-10-01", f"{LAST_SEASON + 1}-05-15")
+        s = series(st["stationTriplet"], f"{FIRST_SEASON}-10-01", f"{LAST_SEASON + 1}-06-15")
         swe, depth = s.get("WTEQ", {}), s.get("SNWD", {})
         rec = dict(r)
         rec["station"] = {"id": st["stationTriplet"], "name": st["name"], "elev": round(st["elevation"]), "km": round(dist, 1)}

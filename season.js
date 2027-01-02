@@ -1,18 +1,25 @@
-function createSeason(DATA) {
+function createSeason(DATA, now = new Date()) {
   const DAY = 86400000;
   const ut = (s) => Date.parse(s + "T00:00:00Z");
 
   const GEN = ut(DATA.generated);
   const CLIM0 = ut("2026-" + DATA.climStart);
-  const SEASON_END = ut("2027-04-11");
+  const SEASON_END = Math.max(...DATA.resorts.map(r => ut(r.closes)));
+  // Start on the viewer's date, even when the snow data is older.
+  const START = Math.min(SEASON_END, Math.max(GEN, Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const STATES = { CO: "Colorado", UT: "Utah", CA: "California", WY: "Wyoming", MT: "Montana", ID: "Idaho", NM: "New Mexico", WA: "Washington" };
   const PASSES = { ikon: "Ikon Pass", ikonBase: "Ikon Base", epic: "Epic Pass", epicLocal: "Epic Local", mc: "Mountain Collective" };
   const BLACKOUTS = {
-    ikonBase: [["2026-12-26", "2026-12-31"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]],
-    epicLocal: [["2026-11-27", "2026-11-28"], ["2026-12-26", "2026-12-31"], ["2027-02-13", "2027-02-14"]]
+    ikonBase: { dates: [["2026-12-26", "2026-12-30"], ["2027-01-16", "2027-01-17"], ["2027-02-13", "2027-02-14"]] },
+    epicLocal: {
+      dates: [["2026-11-27", "2026-11-28"], ["2026-12-26", "2026-12-31"], ["2027-01-16", "2027-01-16"], ["2027-02-13", "2027-02-14"]],
+      resorts: ["vail", "beavercreek", "parkcity", "northstar", "heavenly", "kirkwood"]
+    }
   };
+  // Resorts that draw on one combined allowance of days.
+  const SHARED = { ikon: [["alta", "snowbird"]], epicLocal: [["vail", "beavercreek"]] };
   const REGIONS = ["Colorado", "Utah", "Tahoe & Sierra", "Northern Rockies", "Pacific Northwest"];
 
   const HOLIDAYS = [
@@ -68,7 +75,7 @@ function createSeason(DATA) {
   const byId = new Map(DATA.resorts.map(r => [r.id, r]));
   const limitFor = (r, p) => r.passes[p] === "u" ? Infinity : r.passes[p] || 0;
   const starts = [];
-  for (let t = GEN; t <= SEASON_END; t += DAY) starts.push(t);
+  for (let t = START; t <= SEASON_END; t += DAY) starts.push(t);
   const months = [...new Set(starts.map(month))];
   const onPass = (r, passes) => passes.some(p => r.passes[p]);
   const validLength = n => Number.isInteger(n) && n >= 1 && n <= 7;
@@ -98,13 +105,24 @@ function createSeason(DATA) {
     };
   }
 
+  function blackedOut(r, t, p) {
+    const rule = BLACKOUTS[p];
+    return Boolean(rule) && (!rule.resorts || rule.resorts.includes(r.id)) && rule.dates.some(([from, to]) => inRange(t, from, to));
+  }
+  const bestPass = (r, passes) => passes.filter(p => r.passes[p]).sort((a, b) => limitFor(r, b) - limitFor(r, a))[0];
+  // The allowance that saved days count against, and the resorts that use it up.
+  function allowance(r, passes) {
+    const pass = bestPass(r, passes);
+    const group = SHARED[pass]?.find(ids => ids.includes(r.id)) || [r.id];
+    return { cap: pass ? limitFor(r, pass) : 0, resorts: group };
+  }
   function access(r, days, passes) {
-    const allowed = passes.filter(p => r.passes[p] &&
-      !BLACKOUTS[p]?.some(([from, to]) => days.some(d => inRange(d.t, from, to))));
-    const pass = allowed.sort((a, b) => limitFor(r, b) - limitFor(r, a))[0];
+    if (days.at(-1).t > ut(r.closes)) return { blocked: "Closed" };
+    const allowed = passes.filter(p => !days.some(d => blackedOut(r, d.t, p)));
+    const pass = bestPass(r, allowed);
     if (!pass) return { blocked: onPass(r, passes) ? "Blackout" : "Off pass" };
     if (limitFor(r, pass) < days.length) return { blocked: "Pass limit" };
-    return { coverage: `${PASSES[pass]} · ${r.passes[pass] === "u" ? "Unlimited" : `${r.passes[pass]} days`}` };
+    return { coverage: `${PASSES[pass]} · ${r.passes[pass] === "u" ? "Unlimited" : `${r.passes[pass]} days`}${r.notes?.[pass] ? ` · ${r.notes[pass]}` : ""}` };
   }
 
   function evaluate(r, start, n, state) {
@@ -130,17 +148,27 @@ function createSeason(DATA) {
     return { score: Math.round(mean("score")), powder: mean("powder"), base: mean("base"), quiet: mean("quiet") };
   }
 
+  const chosen = state => DATA.resorts.filter(r => onPass(r, state.passes) &&
+    (!state.locations.length || state.locations.includes(r.id)));
+  // The season runs until the last chosen resort closes.
+  function endFor(state) {
+    const resorts = chosen(state);
+    return resorts.length ? Math.max(START, ...resorts.map(r => ut(r.closes))) : SEASON_END;
+  }
+  const monthsFor = state => months.filter(m => starts.some(t => t <= endFor(state) && month(t) === m));
+
   function build(state, metric) {
-    const resorts = DATA.resorts.filter(r => onPass(r, state.passes) &&
-      (!state.locations.length || state.locations.includes(r.id)));
+    const resorts = chosen(state);
+    const end = endFor(state);
     const compare = (a, b) => b[metric] - a[metric] || b.weekend - a.weekend || b.score - a.score || a.start - b.start;
     const calendar = new Map();
     const ranked = [];
     const trips = new Map();
     for (const start of starts) {
       if (state.when && month(start) !== state.when) continue;
-      if (start + (state.trip - 1) * DAY > SEASON_END) continue;
-      const all = resorts.map(r => evaluate(r, start, state.trip, state)).sort(compare);
+      if (start + (state.trip - 1) * DAY > end) continue;
+      const all = resorts.map(r => evaluate(r, start, state.trip, state)).filter(c => c.blocked !== "Closed").sort(compare);
+      if (!all.length) continue;
       for (const c of all) {
         trips.set(c.key, c);
         if (!c.blocked) ranked.push(c);
@@ -155,10 +183,10 @@ function createSeason(DATA) {
       picks.push(c);
       if (picks.length === 18) break;
     }
-    return { resorts, calendar, ranked, picks, trips };
+    return { resorts, end, calendar, ranked, picks, trips };
   }
 
-  return { DAY, GEN, SEASON_END, PASSES, REGIONS, STATES, WD, months, month, wday, fmtDay, holidayFor,
+  return { DAY, GEN, START, SEASON_END, closes: r => ut(r.closes), monthsFor, allowance, PASSES, REGIONS, STATES, WD, months, month, wday, fmtDay, holidayFor,
     byId, limitFor, onPass, restore, evaluate, aggregate, build };
 }
 
