@@ -9,7 +9,7 @@
 
   const DATA = window.SKIIP_DATA;
   const season = createSeason(DATA);
-  const { DAY, GEN, PASSES, STATES, REGIONS, months, month, wday, fmtDay, byId } = season;
+  const { DAY, GEN, START, PASSES, STATES, REGIONS, months, month, wday, fmtDay, byId } = season;
   const metrics = {
     score: { name: "Best match", unit: "Match / 100", icon: "star" },
     powder: { name: "Most powder", unit: "Powder chance", factor: 100, suffix: "%", icon: "snow" },
@@ -347,7 +347,7 @@
     const done = '<button type="button" class="done">Done</button>';
     if (id === "sortBy") return Object.entries(metrics).map(([k, m]) => option(m.name, k === metric, `data-sort="${k}"`)).join("");
     if (id === "trip") return Array.from({ length: 7 }, (_, i) => option(lengthLabel(i + 1), state.trip === i + 1, `data-length="${i + 1}"`)).join("");
-    if (id === "when") return ["", ...months].map(m => option(m || "All season", m === state.when, `data-month="${m}"`)).join("");
+    if (id === "when") return ["", ...season.monthsFor(state)].map(m => option(m || "All season", m === state.when, `data-month="${m}"`)).join("");
     if (id === "passes") return Object.entries(PASSES).map(([k, text]) => check(text, "passes", k, state.passes.includes(k))).join("") + done;
     if (id === "locations") {
       const groups = REGIONS.map(region => {
@@ -475,6 +475,7 @@
 
   function update(after) {
     // A month is a jump target in the continuous calendar and a filter in Cards.
+    if (!season.monthsFor(state).includes(state.when)) state.when = "";
     results = season.build(view === "calendar" ? { ...state, when: "" } : state, metric);
     count = 6;
     render(after);
@@ -520,11 +521,11 @@
   function cell(t) {
     const entry = results.calendar.get(t);
     const date = new Date(t).getUTCDate();
-    if (!entry) return `<span class="day unavailable" data-date="${t}" aria-label="${fmtDay(t)}, outside planning window"><span class="date">${date}</span></span>`;
+    if (!entry) return `<span class="day unavailable" data-date="${t}" aria-label="${fmtDay(t)}, unavailable"><span class="date">${date}</span></span>`;
     const { blocked } = entry;
     const description = blocked || `${metrics[metric].unit}: ${value(entry)}`;
     return `<button class="day${entry.all.some(saved) ? " marked" : ""}" data-level="${level(entry)}" data-date="${t}" data-start="${t}"
-      tabindex="${t === GEN || date === 1 ? 0 : -1}" aria-label="${wday(t)} ${label(t)}, ${description}" aria-haspopup="dialog">
+      tabindex="${t === START || date === 1 ? 0 : -1}" aria-label="${wday(t)} ${label(t)}, ${description}" aria-haspopup="dialog">
       <span class="date">${date}</span>${icon("bookmark")}
       <span class="score">${blocked ? `<span>${blocked}</span>` : `${icon(metrics[metric].icon)}${value(entry)}`}</span>
     </button>`;
@@ -546,11 +547,11 @@
     const weekdays = [1, 2, 3, 4, 5, 6, 0].map(i => `<span>${season.WD[i]}</span>`).join("");
     const monday = t => (new Date(t).getUTCDay() + 6) % 7;
     // Include the first partial week, but skip full weeks outside the season.
-    let t = GEN - Math.min(monday(GEN), new Date(GEN).getUTCDate() - 1) * DAY;
-    return `<div class="calendar" data-metric="${metric}">${months.map((name, i) => {
+    let t = START - Math.min(monday(START), new Date(START).getUTCDate() - 1) * DAY;
+    return `<div class="calendar" data-metric="${metric}">${season.monthsFor(state).map((name, i) => {
       const [title, year] = name.split(" ");
       const cells = Array(monday(t)).fill('<span class="blank"></span>');
-      for (; t <= season.SEASON_END && month(t) === name; t += DAY) cells.push(cell(t));
+      for (; t <= results.end && month(t) === name; t += DAY) cells.push(cell(t));
       return `<section class="month-grid" id="month-${i}" aria-labelledby="title-${i}" tabindex="-1">
           <div class="month-header">
             <h3 id="title-${i}">${title} <span>${year}</span></h3>
@@ -732,7 +733,7 @@
           ${forecast ? row("High / low", d => d.fc ? `${d.fc.hi}° / ${d.fc.lo}°F` : "—") : ""}
         </tbody>
       </table></div>
-      <p class="source">${forecast ? `Open-Meteo forecast as of ${el("asof").textContent}${days.every(d => d.fc) ? "" : " & snow history"}` : "20-year snow history"} · SNOTEL ${esc(r.station.name)} (${r.station.km} km away). Crowds and pass access are estimates. <a href="${r.site}" target="_blank" rel="noopener">Check resort ↗</a></p>
+      <p class="source">${forecast ? `Open-Meteo forecast as of ${el("asof").textContent}${days.every(d => d.fc) ? "" : " & snow history"}` : "20-year snow history"} · Projected closing ${fmtDay(season.closes(r))} · SNOTEL ${esc(r.station.name)} (${r.station.km} km away). Crowds and pass access are estimates. <a href="${r.site}" target="_blank" rel="noopener">Check resort ↗</a></p>
       <button class="primary" data-save="${c.key}">${icon("bookmark")}${saved(c) ? "Remove from saved" : "Save dates"}</button>`;
   }
   const detailScreen = c => ({ name: "detail", long: c.n > 3, render: () => detail(c) });
@@ -746,7 +747,7 @@
       c.days.forEach(d => counts[p.r].add(d.t));
       return `<div class="item">
         <button data-trip="${c.key}"><img src="photos/${p.r}.webp" alt="">
-          <span>${esc(c.r.name)}<small>${label(p.start, p.n)} · ${weekdays(p.start, p.n)}</small></span>
+          <span>${esc(c.r.name)}<small>${label(p.start, p.n)} · ${weekdays(p.start, p.n)}${c.blocked ? ` · ${c.blocked}` : ""}</small></span>
         </button>${bookmark(c)}</div>`;
     });
     if (!items.length) return `<h2>Saved days</h2><div class="blank-slate"><svg class="range-art" viewBox="0 0 440 210" aria-hidden="true"><use href="#range"/></svg>
@@ -754,10 +755,13 @@
     return `<h2>Saved days</h2>${items.join("")}<h3>Pass days planned</h3>
       ${Object.entries(counts).map(([id, dates]) => {
         const r = byId.get(id);
-        const days = dates.size;
-        const cap = Math.max(0, ...state.passes.map(p => season.limitFor(r, p)));
+        const { cap, resorts } = season.allowance(r, state.passes);
+        const partners = resorts.filter(other => other !== id && counts[other]);
+        // One row covers resorts that share an allowance.
+        if (partners.some(other => resorts.indexOf(other) < resorts.indexOf(id))) return "";
+        const days = new Set([id, ...partners].flatMap(other => [...counts[other]])).size;
         const allowance = !cap ? "Off pass" : cap === Infinity ? "Unlimited" : days > cap ? `Over ${cap}-day limit` : `${cap} allowed`;
-        return `<p class="usage${days > cap ? " over" : ""}">${esc(r.name)}<span>${lengthLabel(days)} · ${allowance}</span></p>`;
+        return `<p class="usage${days > cap ? " over" : ""}">${[id, ...partners].map(other => esc(byId.get(other).name)).join(" + ")}<span>${lengthLabel(days)} · ${allowance}</span></p>`;
       }).join("")}`;
   }
   function toggleSaved(c) {
@@ -1002,6 +1006,8 @@
     goToResults();
   };
   el("asof").textContent = `${fmtDay(GEN)}, ${new Date(GEN).getUTCFullYear()}`;
+  el("stale").hidden = !season.STALE;
+  el("stale").textContent = `Snow data was last updated ${fmtDay(GEN)}. Forecasts may be out of date.`;
   update();
   ready = true;
 })();

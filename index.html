@@ -189,6 +189,7 @@
       </div>
     </div>
   </div>
+  <p id="stale" class="notice" hidden></p>
   <div id="status" role="status" class="sr"></div>
   <div id="matches"></div>
 </main>
@@ -201,16 +202,16 @@
 <aside id="preview" aria-label="Date breakdown" hidden></aside>
 <template id="about">
     <h2>How it works</h2>
-    <p>Each date starts a trip of your chosen length. The tile’s color and the small score under the date average the resorts covered for the whole trip. Hover or select a date to compare resorts.</p>
+    <p>Each date starts a trip of your chosen length. The tile’s color and the small score under the date average the open resorts covered for the whole trip. Hover or select a date to compare resorts.</p>
     <p>Choosing a start month takes you there in the calendar and limits Cards to trips starting that month. Cards show up to 18 top trips, without overlapping dates at the same resort.</p>
     <h3>Best match</h3>
     <p>Scores out of 100 weigh snow conditions (60%) and quieter slopes (40%). Prefer weekends adds up to 15 points based on the share of Saturday and Sunday ski days. For other rankings it breaks ties.</p>
-    <p>Deeper blue means better across the season. The key shows the season’s low and high for your filters. Quiet scores run from 0 (packed) to 100 (empty). Stripes mean a blackout or pass limit. Gray dates are outside the planning window.</p>
+    <p>Deeper blue means better across the season. The key shows the season’s low and high for your filters. Quiet scores run from 0 (packed) to 100 (empty). Stripes mean a blackout or pass limit. Gray dates have passed, or your trip would run past closing day.</p>
     <h3>Snow</h3>
     <p>Powder chance estimates the odds of at least one day with 6″ or more of fresh snow. Base depth is the average across your ski days.</p>
-    <p>We use a snapshot of Open-Meteo forecasts for near dates and 20 winters of USDA SNOTEL data (2006–07 to 2025–26) for the rest. Historical snowfall is estimated from changes in snow water content near each resort.</p>
+    <p>We use Open-Meteo forecasts, updated weekly, for near dates and 20 winters of USDA SNOTEL data (2006–07 to 2025–26) for the rest. Historical snowfall is estimated from changes in snow water content near each resort.</p>
     <h3>Crowds &amp; access</h3>
-    <p>Crowds are estimates based on day of week, holidays, resort type and snow. Pass limits and blackouts are examples based on past seasons. Confirm access with your pass provider.</p>
+    <p>Crowds are estimates based on day of week, holidays, resort type and snow. Pass limits and blackouts are for the 2026–27 season, checked January 2, 2027. Closing dates are projections and change with snow conditions. Confirm both before you book.</p>
 </template>
 <dialog id="modal" aria-labelledby="modal-title">
   <div class="chrome">
