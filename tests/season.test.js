@@ -3,8 +3,9 @@ const assert = require("node:assert/strict");
 const createSeason = require("../season.js");
 global.window = {};
 require("../skiip-data.js");
-const today = new Date(2027, 0, 2);
-const season = createSeason(window.SKIIP_DATA, today);
+// Pin the date so weekly data refreshes don't move the dates these tests use.
+const DATA = { ...window.SKIIP_DATA, generated: "2027-01-02" };
+const season = createSeason(DATA, new Date(2027, 0, 2));
 const { DAY, SEASON_END, build, restore, byId, evaluate } = season;
 const date = Date.parse;
 
@@ -74,7 +75,7 @@ test("Friday-anchored bookmarks migrate once without shifting saved dates", () =
 });
 
 test("the calendar starts today and runs until the last chosen resort closes", () => {
-  const later = createSeason(window.SKIIP_DATA, new Date(2027, 1, 10, 23));
+  const later = createSeason(DATA, new Date(2027, 1, 10, 23));
   assert.equal(Math.min(...later.build(later.restore(), "score").calendar.keys()), date("2027-02-10"));
   const taos = build(restore({ locations: ["taos"] }), "score");
   assert.equal(Math.max(...taos.calendar.keys()), season.closes(byId.get("taos")));
@@ -104,4 +105,11 @@ test("2026-27 blackouts apply only on their dates and at their resorts", () => {
 test("Alta and Snowbird share one Ikon allowance", () => {
   assert.deepEqual(season.allowance(byId.get("alta"), ["ikon"]), { cap: 7, resorts: ["alta", "snowbird"] });
   assert.deepEqual(season.allowance(byId.get("alta"), ["mc"]), { cap: 2, resorts: ["alta"] });
+});
+
+test("data counts as stale only after a missed weekly refresh, during the season", () => {
+  const stale = (...day) => createSeason(DATA, new Date(...day)).STALE;
+  assert.equal(stale(2027, 0, 10), false);
+  assert.equal(stale(2027, 0, 11), true);
+  assert.equal(stale(2027, 6, 1), false);
 });

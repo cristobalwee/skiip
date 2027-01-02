@@ -1006,6 +1006,8 @@
     goToResults();
   };
   el("asof").textContent = `${fmtDay(GEN)}, ${new Date(GEN).getUTCFullYear()}`;
+  el("stale").hidden = !season.STALE;
+  el("stale").textContent = `Snow data was last updated ${fmtDay(GEN)}. Forecasts may be out of date.`;
   update();
   ready = true;
 })();

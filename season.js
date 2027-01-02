@@ -6,7 +6,10 @@ function createSeason(DATA, now = new Date()) {
   const CLIM0 = ut("2026-" + DATA.climStart);
   const SEASON_END = Math.max(...DATA.resorts.map(r => ut(r.closes)));
   // Start on the viewer's date, even when the snow data is older.
-  const START = Math.min(SEASON_END, Math.max(GEN, Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const START = Math.min(SEASON_END, Math.max(GEN, today));
+  // Data refreshes weekly, so anything older means a refresh was missed.
+  const STALE = today <= SEASON_END && today - GEN > 8 * DAY;
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const STATES = { CO: "Colorado", UT: "Utah", CA: "California", WY: "Wyoming", MT: "Montana", ID: "Idaho", NM: "New Mexico", WA: "Washington" };
@@ -186,7 +189,7 @@ function createSeason(DATA, now = new Date()) {
     return { resorts, end, calendar, ranked, picks, trips };
   }
 
-  return { DAY, GEN, START, SEASON_END, closes: r => ut(r.closes), monthsFor, allowance, PASSES, REGIONS, STATES, WD, months, month, wday, fmtDay, holidayFor,
+  return { DAY, GEN, START, STALE, SEASON_END, closes: r => ut(r.closes), monthsFor, allowance, PASSES, REGIONS, STATES, WD, months, month, wday, fmtDay, holidayFor,
     byId, limitFor, onPass, restore, evaluate, aggregate, build };
 }
 

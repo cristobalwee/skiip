@@ -352,6 +352,7 @@ footer span:first-child { margin-right: auto; }
 .resort-scores img { width: 42px; height: 35px; object-fit: cover; border-radius: 6px; }
 .feature img { width: 100%; height: 112px; object-fit: cover; border-radius: 12px; }
 .feature strong { display: block; font-size: 20px; letter-spacing: -.03em; font-weight: 550; margin: 12px 0 4px; }
+#stale { margin-bottom: 16px; }
 .feature span, .notice { color: var(--muted); font-size: 14px; }
 #preview .primary { margin-top: 22px; padding: 14px; }
 [data-screen=breakdown] .summary { margin-top: 12px; }
