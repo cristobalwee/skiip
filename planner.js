@@ -82,16 +82,219 @@
     if (node.childElementCount && node.getClientRects().length) exit(node, commit);
     else commit();
   }
-  function dismiss(dialog) {
-    exit(dialog, () => dialog.close());
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const phone = matchMedia("(max-width: 760px)");
+  const ease = "cubic-bezier(.22,.68,.18,1)";
+  function animate(node, keyframes, duration, options) {
+    return still.matches ? null : node.animate(keyframes, { duration, easing: ease, ...options });
   }
-  document.querySelectorAll("dialog").forEach(dialog => {
-    dialog.addEventListener("cancel", e => {
-      e.preventDefault();
-      if (openMenu) closeMenu(true);
-      else dismiss(dialog);
+
+  const lenis = window.Lenis && !still.matches
+    ? new Lenis({ lerp: .22, wheelMultiplier: 1.15, autoRaf: true, prevent: node => node.matches("dialog, .menu, #preview") })
+    : null;
+  function glide(target, immediate = false) {
+    if (lenis) {
+      lenis.resize();
+      lenis.scrollTo(target, { immediate, duration: .55, easing: t => 1 - (1 - t) ** 4 });
+    } else if (target) target.scrollIntoView({ behavior: "instant" });
+    else scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  // Changed text dissolves into its new value: the old words lift away as the new ones
+  // settle in. Each moves as one piece, set exactly like the plain text it stands in for.
+  const texts = new WeakMap();
+  let ready = false;
+  function setText(node, value) {
+    const text = String(value);
+    const was = texts.get(node) ?? node.textContent;
+    if (was === text) return;
+    texts.set(node, text);
+    node.textContent = text;
+    if (!ready || still.matches || !node.getClientRects().length) return;
+    const next = document.createElement("span");
+    next.className = "next";
+    next.textContent = text;
+    const old = document.createElement("span");
+    old.className = "was";
+    old.setAttribute("aria-hidden", "true");
+    old.textContent = was;
+    node.replaceChildren(next, old);
+    node.classList.add("changing");
+    animate(old, { opacity: [1, 0], translate: ["0 0", "0 -.22em"], filter: ["blur(0px)", "blur(5px)"] }, 190, { easing: "ease-out", fill: "forwards" });
+    animate(next, { opacity: [0, 1], translate: ["0 .26em", "0 0"], filter: ["blur(5px)", "blur(0px)"] }, 380, { delay: 90, fill: "backwards" }).onfinish = () => {
+      node.textContent = text;
+      node.classList.remove("changing");
+    };
+  }
+  // Controls pushed along by a longer or shorter label slide to their new spot.
+  const neighbors = ".title button, .scope-arrow, #duration, .length-arrow, #period, .toggle, .sort, .order-arrow";
+  function flow(change) {
+    const nodes = still.matches || !ready ? [] : [...document.querySelectorAll(neighbors)].filter(n => n.getClientRects().length);
+    const lefts = nodes.map(n => n.getBoundingClientRect().left);
+    change();
+    nodes.forEach(n => n.getAnimations().forEach(a => a.id === "flow" && a.cancel()));
+    const shifts = nodes.map((n, i) => lefts[i] - n.getBoundingClientRect().left);
+    nodes.forEach((n, i) => {
+      const outer = nodes.findLastIndex(m => m !== n && m.contains(n));
+      const shift = shifts[i] - (shifts[outer] || 0);
+      if (Math.abs(shift) > .5) animate(n, { translate: [`${shift}px`, "0px"] }, 340, { id: "flow", delay: 90, fill: "backwards" });
     });
+  }
+
+  // One dialog holds every screen. Opening a screen from another pushes it on the
+  // stack, and the dialog changes size while the two screens cross over.
+  const modal = el("modal");
+  const chrome = modal.querySelector(".chrome");
+  const back = modal.querySelector(".back");
+  let stack = [];
+  const showing = () => modal.open && !modal.classList.contains("leaving");
+  const current = () => modal.querySelector(".view:not(.old)");
+  function syncChrome() {
+    chrome.classList.toggle("over", current().scrollTop > 6);
+    chrome.classList.toggle("nested", stack.length > 1);
+    back.inert = stack.length < 2;
+  }
+  function mount(screen) {
+    const node = document.createElement("div");
+    node.className = `view${stack.length > 1 ? " nested" : ""}${screen.long ? " long" : ""}`;
+    node.dataset.screen = screen.name;
+    node.innerHTML = `<div class="pad">${screen.render()}</div>`;
+    node.querySelector("h2, h3").id = "modal-title";
+    node.onscroll = () => node === current() && syncChrome();
+    return node;
+  }
+  function swap(direction) {
+    const screen = stack.at(-1);
+    const before = modal.getBoundingClientRect();
+    modal.querySelectorAll(".view.old").forEach(v => v.remove());
+    const old = current();
+    const scrolled = old.scrollTop;
+    old.style.width = `${old.offsetWidth}px`;
+    old.style.height = `${old.offsetHeight}px`;
+    old.classList.add("old");
+    old.inert = true;
+    old.scrollTop = scrolled;
+    old.querySelectorAll("[id]").forEach(n => n.removeAttribute("id"));
+    const node = mount(screen);
+    old.after(node);
+    modal.getAnimations().forEach(a => a.id === "morph" && a.cancel());
+    const width = modal.offsetWidth;
+    const height = modal.offsetHeight;
+    node.scrollTop = screen.scroll || 0;
+    syncChrome();
+    if (still.matches) return old.remove();
+    // Each screen keeps its final size, centered, while the dialog's edges move past it.
+    node.style.width = `${width}px`;
+    node.style.height = `${height}px`;
+    node.classList.add("moving");
+    const morph = animate(modal, { width: [`${before.width}px`, `${width}px`], height: [`${before.height}px`, `${height}px`] }, 420, { id: "morph" });
+    animate(old, { opacity: [1, 0], translate: ["0 0", `${direction * -36}px 0`] }, 180, { fill: "forwards" }).onfinish = () => old.remove();
+    animate(node, { opacity: [0, 1], translate: [`${direction * 44}px 0`, "0 0"] }, 360, { delay: 60, fill: "backwards" });
+    morph.onfinish = () => {
+      node.classList.remove("moving");
+      node.style.width = node.style.height = "";
+    };
+  }
+  function openScreen(screen) {
+    if (showing()) {
+      const top = stack.at(-1);
+      const trip = document.activeElement?.dataset.trip;
+      top.scroll = current().scrollTop;
+      top.focus = trip && `[data-trip="${trip}"]`;
+      stack.push(screen);
+      swap(1);
+      return back.focus({ preventScroll: true });
+    }
+    stack = [screen];
+    modal.querySelectorAll(".view").forEach(v => v.remove());
+    modal.append(mount(screen));
+    settle();
+    syncChrome();
+    reveal(modal);
+    lenis?.stop();
+  }
+  function goBack() {
+    closeMenu();
+    stack.pop();
+    swap(-1);
+    const { focus } = stack.at(-1);
+    (focus && current().querySelector(focus) || chrome.querySelector(".close")).focus({ preventScroll: true });
+  }
+  function settle() {
+    modal.style.translate = "";
+    modal.style.removeProperty("--pull");
+    modal.classList.remove("dragging", "flung");
+  }
+  function closeModal() {
+    closeMenu();
+    exit(modal, () => {
+      modal.close();
+      settle();
+    });
+  }
+  modal.addEventListener("cancel", e => {
+    e.preventDefault();
+    if (openMenu) closeMenu(true);
+    else if (stack.length > 1) goBack();
+    else closeModal();
   });
+  modal.addEventListener("close", () => {
+    if (modal.open) return;
+    stack = [];
+    lenis?.start();
+  });
+
+  // On phones the sheet follows a downward swipe from anywhere, unless its content
+  // still has room to scroll up or the swipe is sideways.
+  let drag;
+  modal.addEventListener("touchstart", e => {
+    drag = null;
+    if (!phone.matches || !showing() || e.touches.length > 1 || e.target.closest(".menu")) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    drag = { x, y, from: y, last: y, time: e.timeStamp, speed: 0, active: false };
+  }, { passive: true });
+  modal.addEventListener("touchmove", e => {
+    if (!drag) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (e.touches.length > 1) return release(false);
+    if (!drag.active) {
+      const dx = Math.abs(x - drag.x);
+      const dy = y - drag.y;
+      if (Math.max(dx, Math.abs(dy)) < 4) return;
+      if (dy <= dx || current().scrollTop > 0 || !e.cancelable) {
+        drag = null;
+        return;
+      }
+      drag.active = true;
+      drag.from = y;
+      closeMenu();
+      modal.classList.add("dragging");
+    }
+    e.preventDefault();
+    const pull = Math.max(0, y - drag.from);
+    const elapsed = Math.max(1, e.timeStamp - drag.time);
+    drag.speed = .6 * (y - drag.last) / elapsed + .4 * drag.speed;
+    drag.last = y;
+    drag.time = e.timeStamp;
+    drag.pull = pull;
+    modal.style.translate = `0 ${pull}px`;
+    modal.style.setProperty("--pull", Math.min(1, pull / modal.offsetHeight));
+  }, { passive: false });
+  function release(commit, now = 0) {
+    const { active, pull = 0, speed, time } = drag || {};
+    drag = null;
+    if (!active) return;
+    modal.classList.remove("dragging");
+    const flick = speed > .45 && now - time < 90 && pull > 16;
+    if (commit && (flick || pull > modal.offsetHeight * .35)) {
+      modal.classList.add("flung");
+      return closeModal();
+    }
+    settle();
+    animate(modal, { translate: [`0 ${pull}px`, "0 0"] }, 340);
+  }
+  modal.addEventListener("touchend", e => release(true, e.timeStamp));
+  modal.addEventListener("touchcancel", () => release(false));
 
   const fields = [
     ["passes", "pass", "Season pass"],
@@ -119,18 +322,18 @@
   function sync() {
     const name = locationName();
     const pass = state.passes.length === 1 ? PASSES[state.passes[0]] : `${state.passes.length} passes`;
-    el("passes-value").textContent = pass;
-    el("locations-value").textContent = name;
-    el("when-value").textContent = state.when || "All season";
-    el("trip-value").textContent = lengthLabel(state.trip);
-    el("scope").textContent = name;
-    el("pass-name").textContent = pass;
-    el("length").textContent = lengthLabel(state.trip);
-    el("period").textContent = view === "cards" ? ` · ${state.when || "All season"}` : "";
+    setText(el("passes-value"), pass);
+    setText(el("locations-value"), name);
+    setText(el("when-value"), state.when || "All season");
+    setText(el("trip-value"), lengthLabel(state.trip));
+    setText(el("scope"), name);
+    setText(el("pass-name"), pass);
+    setText(el("length"), lengthLabel(state.trip));
+    setText(el("period"), view === "cards" ? `· ${state.when || "All season"}` : "");
     el("weekend").checked = state.weekend;
-    el("count").textContent = state.plan.length;
-    el("heading").textContent = view === "calendar" ? "Ski calendar" : "Top trips";
-    el("order").textContent = metrics[metric].name;
+    setText(el("count"), state.plan.length);
+    setText(el("heading"), view === "calendar" ? "Ski calendar" : "Top trips");
+    setText(el("order"), metrics[metric].name);
     document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === view));
   }
   function option(text, selected, attr) {
@@ -212,16 +415,17 @@
     const narrow = innerWidth <= 760;
     const anchor = docked ? form : narrow ? field : form;
     const gap = narrow || docked ? 8 : 10;
-    menu.style.width = narrow || docked ? `${form.width}px` : "";
+    menu.style.width = docked ? `${innerWidth - 24}px` : narrow ? `${form.width}px` : "";
     menu.style.maxHeight = "";
     menu.style.setProperty("--trigger", `${field.width}px`);
     const below = innerHeight - anchor.bottom - gap - 12;
     const above = anchor.top - gap - 12;
     const up = docked || (menu.offsetHeight > below && above > below);
     menu.style.maxHeight = `${Math.min(menu.offsetHeight, up ? above : below)}px`;
-    const left = narrow || docked ? form.left : Math.min(field.left, innerWidth - menu.offsetWidth - 12);
+    const left = docked ? 12 : narrow ? form.left : Math.min(field.left, innerWidth - menu.offsetWidth - 12);
     menu.style.left = `${left}px`;
     menu.style.top = `${up ? anchor.top - gap - menu.offsetHeight : anchor.bottom + gap}px`;
+    menu.classList.toggle("up", up);
   }
   function toggleMenu(trigger) {
     const same = openMenu === trigger;
@@ -246,8 +450,11 @@
     menu.scrollTop = 0;
     const rect = trigger.getBoundingClientRect();
     menu.classList.toggle("above", !floating && rect.bottom + menu.offsetHeight + 24 > innerHeight && rect.top > menu.offsetHeight + 24);
+    if (!floating) menu.classList.toggle("up", menu.getBoundingClientRect().top < rect.top);
+    const drift = menu.classList.contains("up") ? 10 : -10;
+    animate(menu, { opacity: [0, 1], transform: [`translateY(${drift}px) scale(.97)`, "none"] }, 220);
     menu.querySelector("button, input").focus({ preventScroll: true });
-    if (!floating) menu.scrollIntoView({ block: "nearest" });
+    if (!floating) menu.scrollIntoView({ block: "nearest", behavior: still.matches ? "auto" : "smooth" });
   }
   function changeFilter(e) {
     const { value, checked, dataset } = e.target;
@@ -353,10 +560,10 @@
         </section>`;
     }).join("")}</div>`;
   }
-  function breakdown(entry, dialog = false) {
+  function breakdown(entry) {
     const { start, all, blocked } = entry;
     const heading = `<p class="sub">${weekdays(start, state.trip)} · ${lengthLabel(state.trip)}</p>
-      <div class="summary"><h3 ${dialog ? 'id="breakdown-title"' : ""}>${label(start)}</h3>
+      <div class="summary"><h3>${label(start)}</h3>
       <span data-level="${level(entry)}">${value(entry)}</span></div>`;
     if (blocked) return `${heading}<p class="notice">${blocked === "Blackout" ? "This trip includes a blackout date." : "This trip exceeds your pass limit."}</p>`;
     const summary = `${heading}${stats(entry)}`;
@@ -377,10 +584,11 @@
         <span class="rating" data-level="${level(c)}">${value(c)}</span>${icon("arrow")}</button>`).join("")}`).join("")}</div>`;
   }
   const preview = el("preview");
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
   const hoverable = matchMedia("(hover: hover) and (pointer: fine)");
   let hoverDay;
-  let scrolledAt = 0;
+  let pointer;
+  let scrolling;
+  let wanted = false;
   let leaveTimer;
   let dismissed = false;
   let dismissedDay;
@@ -402,9 +610,6 @@
     dismissedDay = inspected();
     if (preview.contains(document.activeElement)) dismissedDay?.focus({ preventScroll: true });
     hidePreview();
-  }
-  function animate(node, keyframes, duration) {
-    return still.matches ? null : node.animate(keyframes, { duration, easing: "cubic-bezier(.22,.68,.18,1)" });
   }
   function placePreview(day) {
     const rect = day.getBoundingClientRect();
@@ -483,28 +688,33 @@
     if (from && from.parentNode === b.parentNode) movePreview(from, b, html);
     else openPreview(b, html);
   }
+  function setKey(html) {
+    const node = el("key");
+    if (texts.get(node) === html) return;
+    texts.set(node, html);
+    const empty = !node.childElementCount;
+    replace(node, html);
+    if (empty) animate(node, { opacity: [0, 1] }, 260, { delay: 120, fill: "backwards" });
+  }
   function render(after) {
     hidePreview();
-    sync();
+    flow(sync);
     const html = !results.resorts.length ? `<div class="empty">Choose a season pass to see ski days.<button id="reset">Reset filters</button></div>`
       : view === "cards" ? cards() : calendar();
+    setKey(key());
     replace(el("matches"), html, () => {
-      el("key").innerHTML = key();
       el("status").textContent = `${view === "cards" ? `${results.picks.length} top trips` : "Season calendar"}, ${locationName()}, ${metrics[metric].name}`;
       after?.();
     });
   }
-  function showDetail(c) {
-    const box = el("detail");
+  function detail(c) {
     const { r, days, start, n } = c;
     const forecast = days.some(d => d.fc);
     const holiday = days.map(d => season.holidayFor(d.t)).find(Boolean);
     const row = (name, fn) => `<tr><th scope="row">${name}</th>${days.map(d => `<td>${fn(d)}</td>`).join("")}</tr>`;
-    const alternatives = el("list").open ? [] : results.ranked.filter(t => t.r === r);
-    const html = `<div class="pad">
-      ${closeButton}
-      <p class="sub">${STATES[r.state]} · ${label(start, n)}, ${new Date(start).getUTCFullYear()}</p>
-      <h2 id="detail-title">${esc(r.name)}</h2>
+    const alternatives = stack.some(s => s.name === "list") ? [] : results.ranked.filter(t => t.r === r);
+    return `<p class="sub">${STATES[r.state]} · ${label(start, n)}, ${new Date(start).getUTCFullYear()}</p>
+      <h2>${esc(r.name)}</h2>
       <p>${c.blocked || c.coverage}${holiday ? ` · ${holiday.tag}` : ""}</p>
       ${alternatives.length > 1 ? `<div class="other dropdown">Compare dates
         <button data-menu="other" aria-expanded="false" aria-controls="other">${label(start, n)} ${icon("down")}</button>
@@ -523,18 +733,11 @@
         </tbody>
       </table></div>
       <p class="source">${forecast ? `Open-Meteo forecast as of ${el("asof").textContent}${days.every(d => d.fc) ? "" : " & snow history"}` : "20-year snow history"} · SNOTEL ${esc(r.station.name)} (${r.station.km} km away). Crowds and pass access are estimates. <a href="${r.site}" target="_blank" rel="noopener">Check resort ↗</a></p>
-      <button class="primary" data-save="${c.key}">${icon("bookmark")}${saved(c) ? "Remove from saved" : "Save dates"}</button>
-    </div>`;
-    box.classList.toggle("long", n > 3);
-    if (box.open) replace(box.firstElementChild, html, () => box.querySelector("[data-menu]")?.focus());
-    else {
-      box.innerHTML = `<div class="panel">${html}</div>`;
-      reveal(box);
-    }
+      <button class="primary" data-save="${c.key}">${icon("bookmark")}${saved(c) ? "Remove from saved" : "Save dates"}</button>`;
   }
+  const detailScreen = c => ({ name: "detail", long: c.n > 3, render: () => detail(c) });
 
-  function showList() {
-    const list = el("list");
+  function list() {
     const counts = {};
     const items = state.plan.map(p => {
       const c = season.evaluate(byId.get(p.r), p.start, p.n, state);
@@ -546,20 +749,16 @@
           <span>${esc(c.r.name)}<small>${label(p.start, p.n)} · ${weekdays(p.start, p.n)}</small></span>
         </button>${bookmark(c)}</div>`;
     });
-    const html = `<div class="pad">${closeButton}<h2 id="list-title">Saved days</h2>
-      ${items.length ? items.join("") + "<h3>Pass days planned</h3>" : "<p>Bookmark a trip to see it here.</p>"}
+    if (!items.length) return `<h2>Saved days</h2><div class="blank-slate"><svg class="range-art" viewBox="0 0 440 210" aria-hidden="true"><use href="#range"/></svg>
+      <h3>No saved days yet</h3><p>Bookmark a trip to see it here.</p></div>`;
+    return `<h2>Saved days</h2>${items.join("")}<h3>Pass days planned</h3>
       ${Object.entries(counts).map(([id, dates]) => {
         const r = byId.get(id);
         const days = dates.size;
         const cap = Math.max(0, ...state.passes.map(p => season.limitFor(r, p)));
         const allowance = !cap ? "Off pass" : cap === Infinity ? "Unlimited" : days > cap ? `Over ${cap}-day limit` : `${cap} allowed`;
         return `<p class="usage${days > cap ? " over" : ""}">${esc(r.name)}<span>${lengthLabel(days)} · ${allowance}</span></p>`;
-      }).join("")}</div>`;
-    if (list.open) replace(list.firstElementChild, html, () => list.querySelector(".close").focus());
-    else {
-      list.innerHTML = `<div class="panel">${html}</div>`;
-      reveal(list);
-    }
+      }).join("")}`;
   }
   function toggleSaved(c) {
     if (saved(c)) {
@@ -569,13 +768,18 @@
       state.plan.sort((a, b) => a.start - b.start);
     }
     persist();
-    if (el("detail").open) dismiss(el("detail"));
-    el("count").textContent = state.plan.length;
+    setText(el("count"), state.plan.length);
     el("status").textContent = saved(c) ? "Saved dates" : "Removed from saved";
     el("matches").querySelector(`[data-save="${c.key}"]`)?.setAttribute("aria-pressed", saved(c));
     const cell = el("matches").querySelector(`[data-start="${c.start}"]`);
     if (cell) cell.classList.toggle("marked", results.calendar.get(c.start).all.some(saved));
-    if (el("list").open) showList();
+    if (!showing()) return;
+    if (stack.at(-1).name === "list") {
+      stack.at(-1).scroll = current().scrollTop;
+      swap(0);
+      chrome.querySelector(".close").focus({ preventScroll: true });
+    } else if (stack.length > 1) goBack();
+    else closeModal();
   }
 
   function selectDay(b) {
@@ -583,21 +787,33 @@
     dismissedDay = b;
     hidePreview();
     const entry = results.calendar.get(Number(b.dataset.start));
-    if (!entry.blocked && entry.all.length === 1) return showDetail(entry.all[0]);
-    const box = el("breakdown");
-    box.innerHTML = `<div class="pad">${closeButton}${breakdown(entry, true)}</div>`;
-    reveal(box);
+    if (!entry.blocked && entry.all.length === 1) return openScreen(detailScreen(entry.all[0]));
+    openScreen({ name: "breakdown", render: () => breakdown(entry) });
   }
-  function goToResults() {
+  function goToResults(jump = false) {
     const target = el(`month-${months.indexOf(state.when)}`) || el("results");
     target.focus({ preventScroll: true });
-    target.scrollIntoView();
+    // While the results are faded out between views, a long trip back up is a jump.
+    const far = target.getBoundingClientRect().top < -innerHeight * .5;
+    glide(target, jump && far);
+  }
+  function showMore() {
+    const start = count;
+    count += 6;
+    const grid = document.querySelector(".cards");
+    grid.insertAdjacentHTML("beforeend", results.picks.slice(start, count).map((c, i) => card(c, start + i)).join(""));
+    if (results.picks.length <= count) el("more").remove();
+    grid.querySelectorAll(".pick")[start]?.focus({ preventScroll: true });
   }
   document.addEventListener("click", e => {
     if (!e.target.closest(".dropdown")) closeMenu();
     const b = e.target.closest("button");
     if (!b) {
-      if (e.target.matches("dialog")) dismiss(e.target);
+      if (e.target === modal) closeModal();
+      if (e.target.closest(".brand")) {
+        e.preventDefault();
+        glide(0);
+      }
       return;
     }
     if (b.closest(".leaving")) return;
@@ -608,21 +824,24 @@
       syncChecks();
       update();
     } else if (b.matches(".done")) closeMenu(true);
-    else if (b.matches(".close")) preview.contains(b) ? dismissPreview() : dismiss(b.closest("dialog"));
-    else if (d.about != null) reveal(el("about"));
-    else if (b.id === "saved") showList();
+    else if (b.matches(".close")) preview.contains(b) ? dismissPreview() : closeModal();
+    else if (b === back) goBack();
+    else if (d.about != null) openScreen({ name: "about", render: () => el("about").innerHTML });
+    else if (b.id === "saved") openScreen({ name: "list", render: list });
     else if (d.start) selectDay(b);
     else if (d.trip) {
       if (preview.contains(b)) {
         inspected()?.focus({ preventScroll: true });
         hidePreview();
       }
-      showDetail(results.trips.get(d.trip));
+      openScreen(detailScreen(results.trips.get(d.trip)));
     }
     else if (d.save) toggleSaved(results.trips.get(d.save));
     else if (d.other) {
       closeMenu();
-      showDetail(results.trips.get(d.other));
+      stack[stack.length - 1] = detailScreen(results.trips.get(d.other));
+      swap(0);
+      current().querySelector("[data-menu]")?.focus({ preventScroll: true });
     } else if (d.length || d.month != null || d.sort) {
       if (d.length) state.trip = Number(d.length);
       if (d.month != null) state.when = d.month;
@@ -631,12 +850,9 @@
       update();
     } else if (d.view && view !== d.view) {
       view = d.view;
-      update(goToResults);
-    } else if (b.id === "more") {
-      const start = count;
-      count += 6;
-      render(() => document.querySelectorAll(".pick")[start]?.focus({ preventScroll: true }));
-    } else if (b.id === "reset") {
+      update(() => goToResults(true));
+    } else if (b.id === "more") showMore();
+    else if (b.id === "reset") {
       Object.assign(state, season.restore({ plan: state.plan }));
       update();
     }
@@ -675,16 +891,37 @@
       });
     } else if (!preview.contains(day)) hidePreview();
   });
-  // Dates sliding under the pointer mid-scroll shouldn't open a card.
-  el("matches").onpointermove = e => {
-    const day = e.target.closest("[data-start]");
-    if (!day || e.pointerType === "touch" || !hoverable.matches || day === hoverDay || performance.now() - scrolledAt < 120) return;
+  function hover(day) {
+    if (!day || day === hoverDay) return;
     hoverDay = day;
     if (dismissed && day === dismissedDay) return;
     dismissed = false;
     dismissedDay = null;
     inspect(day);
-  };
+  }
+  // Scrolling slides dates under a still pointer, which the browser also reports as
+  // movement. Only a pointer that really moved opens a card, once the page has slowed down.
+  document.addEventListener("pointermove", e => {
+    const moved = pointer && (pointer.x !== e.clientX || pointer.y !== e.clientY);
+    pointer = e.pointerType === "touch" || !hoverable.matches ? null : { x: e.clientX, y: e.clientY };
+    if (!pointer || !moved) return;
+    if (scrolling) wanted = true;
+    if (!scrolling || speed < 8) hover(e.target.closest?.("#matches [data-start]"));
+  });
+  const underPointer = () => pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest("#matches [data-start]");
+  let speed = 0;
+  let lastY = scrollY;
+  function trackScroll() {
+    speed = Math.abs(scrollY - lastY);
+    lastY = scrollY;
+    clearTimeout(scrolling);
+    scrolling = setTimeout(() => {
+      scrolling = null;
+      if (wanted) hover(underPointer());
+      wanted = false;
+    }, 70);
+    if (wanted && speed < 4) hover(underPointer());
+  }
   // Crossing the gap between two dates keeps the card open; anywhere else ends the hover.
   function leaveDate(e) {
     const next = e.relatedTarget;
@@ -701,7 +938,6 @@
   };
   preview.onpointerenter = () => clearTimeout(leaveTimer);
   preview.onpointerleave = leaveDate;
-  const phone = matchMedia("(max-width: 760px)");
   const dock = el("dock");
   const context = document.querySelector(".context");
   const sortDrop = document.querySelector(".tools > .dropdown");
@@ -720,7 +956,8 @@
   }
   function layer() {
     const edge = el("sheet").getBoundingClientRect().top;
-    el("bar").classList.toggle("solid", edge <= el("bar").offsetHeight * .7);
+    el("sheet").classList.toggle("lifted", scrollY > 4);
+    el("bar").classList.toggle("solid", edge <= el("bar").offsetHeight * .8);
     dock.hidden = !phone.matches;
     document.body.classList.toggle("docked", phone.matches);
     if (phone.matches) {
@@ -734,17 +971,17 @@
   }
   // A focused filter must not stay hidden behind the results sheet.
   el("filters").addEventListener("focusin", e => {
-    if (e.target.getBoundingClientRect().bottom > el("sheet").getBoundingClientRect().top) scrollTo({ top: 0 });
+    if (e.target.getBoundingClientRect().bottom > el("sheet").getBoundingClientRect().top) glide(0);
   });
   window.addEventListener("resize", () => {
     hidePreview();
     layer();
   });
   window.addEventListener("scroll", () => {
-    scrolledAt = performance.now();
+    trackScroll();
     layer();
     if (!previewing()) return;
-    if (hoverDay?.matches(":hover")) placePreview(inspected());
+    if (hoverDay && hoverDay === underPointer()) placePreview(hoverDay);
     else hidePreview();
   }, { passive: true });
   new ResizeObserver(() => {
@@ -766,4 +1003,5 @@
   };
   el("asof").textContent = `${fmtDay(GEN)}, ${new Date(GEN).getUTCFullYear()}`;
   update();
+  ready = true;
 })();

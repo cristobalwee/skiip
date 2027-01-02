@@ -46,7 +46,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
-<link rel="preload" href="hero.jpg" as="image" fetchpriority="high">
+<link rel="preload" href="hero-blue.webp" as="image" type="image/webp" fetchpriority="high">
 <link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <script>
@@ -54,22 +54,17 @@
 </script>
 <script defer src="skiip-data.js"></script>
 <script defer src="season.js"></script>
+<script defer src="vendor/lenis.min.js"></script>
 <script defer src="planner.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <filter id="alpine" color-interpolation-filters="sRGB">
-      <feComponentTransfer>
-        <feFuncR type="table" tableValues="0.01 0.03 0.07 0.15 0.23 0.34 0.46 0.61 0.76 0.89 1"/>
-        <feFuncG type="table" tableValues="0.04 0.09 0.16 0.25 0.36 0.47 0.59 0.71 0.83 0.93 1"/>
-        <feFuncB type="table" tableValues="0.08 0.16 0.26 0.38 0.5 0.62 0.73 0.84 0.92 0.98 1"/>
-      </feComponentTransfer>
-    </filter>
     <symbol id="mark" viewBox="0 0 34 32"><path fill="currentColor" d="M0 30 14 2h8L8 30zm12 0L26 2h8L20 30z"/></symbol>
     <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21z"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
     <symbol id="arrow-down" viewBox="0 0 24 24"><path d="M12 4v16m7-7-7 7-7-7"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="pass" viewBox="0 0 24 24"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v2m0 4v2m0 4v2" transform="rotate(-14 12 12)"/></symbol>
     <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5.5-8 12-8 12S4 15.5 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
@@ -85,6 +80,27 @@
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
     <symbol id="magnifier" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
     <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 3 6.4 7 .9-5.1 4.9 1.3 7L12 18l-6.2 3.2 1.3-7L2 9.3l7-.9z"/></symbol>
+    <clipPath id="peak-left"><path d="M-4 230L124.6 88.1Q132 80 139.4 88.1L268 230Z"/></clipPath>
+    <clipPath id="peak-main"><path d="M106 230L262.0 55.0Q270 46 278.0 55.0L434 230Z"/></clipPath>
+    <clipPath id="cap-left"><path d="M76 20L76 120L107.3 107.8Q112 106 115.3 109.7L117.7 112.3Q121 116 124.3 112.3L126.7 109.7Q130 106 133.4 109.7L137.6 114.3Q141 118 144.5 114.5L148.5 110.5Q152 107 156.7 108.8L188 121L188 20Z"/></clipPath>
+    <clipPath id="cap-main"><path d="M197 20L197 108L231.4 94.2Q237 92 240.7 96.7L245.3 102.3Q249 107 253.1 102.6L257.9 97.4Q262 93 265.8 97.7L271.2 104.3Q275 109 278.9 104.5L284.7 97.8Q288 94 291.5 97.5L295.5 101.5Q299 105 302.7 101.7L305.0 99.7Q308 97 311.7 98.4L340 109L340 20Z"/></clipPath>
+    <clipPath id="body-left"><path d="M-44 118L76 118L107.3 105.8Q112 104 115.3 107.7L117.7 110.3Q121 114 124.3 110.3L126.7 107.7Q130 104 133.4 107.7L137.6 112.3Q141 116 144.5 112.5L148.5 108.5Q152 105 156.7 106.8L188 119L308 119L308 204L-44 204Z"/></clipPath>
+    <clipPath id="body-main"><path d="M77 106L197 106L231.4 92.2Q237 90 240.7 94.7L245.3 100.3Q249 105 253.1 100.6L257.9 95.4Q262 91 265.8 95.7L271.2 102.3Q275 107 278.9 102.5L284.7 95.8Q288 92 291.5 95.5L295.5 99.5Q299 103 302.7 99.7L305.0 97.7Q308 95 311.7 96.4L340 107L460 107L460 204L77 204Z"/></clipPath>
+    <symbol id="range" viewBox="0 0 440 210">
+      <path fill="#e6eff9" d="M0 0h440v210H0z"/>
+      <circle cx="350" cy="50" r="19" fill="#fff"/>
+      <path fill="#d0e1f4" d="M-20 230L-20 168L49.7 110.2Q62 100 74.3 110.2L88.8 122.3Q98 130 107.3 122.5L139.1 96.8Q150 88 161.2 96.4L204.4 128.8Q214 136 225.6 132.8L330 104L366.4 95.9Q384 92 397.6 103.8L460 158L460 230Z"/>
+      <g clip-path="url(#peak-left)">
+        <path fill="#a9c6e8" d="M-44 118L76 118L107.3 105.8Q112 104 115.3 107.7L117.7 110.3Q121 114 124.3 110.3L126.7 107.7Q130 104 133.4 107.7L137.6 112.3Q141 116 144.5 112.5L148.5 108.5Q152 105 156.7 106.8L188 119L308 119L308 204L-44 204Z"/><path clip-path="url(#body-left)" fill="#8db1dc" d="M132 70L128.5 107.0Q128 112 130.1 116.5L139.0 135.7Q142 142 141.1 148.9L130 230L300 230L300 70Z"/>
+        <g clip-path="url(#cap-left)"><path fill="#fff" d="M-10 60h300v170H-10z"/><path fill="#dce9f7" d="M132 70L128.5 107.0Q128 112 130.1 116.5L139.0 135.7Q142 142 141.1 148.9L130 230L300 230L300 70Z"/></g>
+      </g>
+      <g clip-path="url(#peak-main)">
+        <path fill="#4c80be" d="M77 106L197 106L231.4 92.2Q237 90 240.7 94.7L245.3 100.3Q249 105 253.1 100.6L257.9 95.4Q262 91 265.8 95.7L271.2 102.3Q275 107 278.9 102.5L284.7 95.8Q288 92 291.5 95.5L295.5 99.5Q299 103 302.7 99.7L305.0 97.7Q308 95 311.7 96.4L340 107L460 107L460 204L77 204Z"/><path clip-path="url(#body-main)" fill="#1f5190" d="M270 34L264.5 91.0Q264 96 266.1 100.6L278.7 128.7Q282 136 280.5 143.9L264 230L460 230L460 34Z"/>
+        <g clip-path="url(#cap-main)"><path fill="#fff" d="M90 30h360v200H90z"/><path fill="#c8dcf3" d="M270 34L264.5 91.0Q264 96 266.1 100.6L278.7 128.7Q282 136 280.5 143.9L264 230L460 230L460 34Z"/></g>
+      </g>
+      <path fill="#deeaf7" d="M0 176C70 152 150 158 230 172S370 184 440 160V216H0Z"/>
+      <path fill="#c3d8f0" d="M0 194C80 176 150 180 236 190S380 198 440 184V216H0Z"/>
+    </symbol>
   </defs>
 </svg>
 <header id="bar">
@@ -95,7 +111,7 @@
   </nav>
 </header>
 <section class="hero" id="hero" aria-labelledby="headline">
-  <div class="scene"><div class="photo"><img id="photo" src="hero.jpg" fetchpriority="high" alt="A skier carving through powder in Hemsedal, Norway"></div></div>
+  <div class="scene"><div class="photo"><img id="photo" src="hero-blue.webp" fetchpriority="high" alt="A skier carving through powder in Hemsedal, Norway"></div></div>
   <div class="wrap">
     <div class="intro-copy">
       <h1 id="headline"><span class="line"><span>Find your best</span></span> <span class="line"><span>ski days.</span></span></h1>
@@ -108,13 +124,31 @@
   </div>
 </section>
 <script>
-  // The photo fades in once it has loaded; the rest of the intro doesn't wait for it.
+  // Hold the opening frame until the filters, font and photo are in place, so nothing
+  // shifts mid-animation. A slow font or photo can't hold it longer than the limit.
   (() => {
     const root = document.documentElement;
-    const photo = document.getElementById("photo");
-    const finish = () => root.classList.remove("intro", "loaded");
-    photo.decode().then(() => scrollY > 80 ? finish() : root.classList.add("loaded"), finish);
-    photo.parentNode.addEventListener("animationend", e => e.animationName === "settle" && finish());
+    if (!root.classList.contains("intro")) return;
+    const limit = new Promise(done => setTimeout(done, 1600));
+    const built = new Promise(done => document.addEventListener("DOMContentLoaded", done));
+    const font = document.fonts.load('400 1em "DM Sans"').catch(() => {});
+    const photo = document.getElementById("photo").decode().catch(() => {});
+    const frame = () => new Promise(requestAnimationFrame);
+    const finish = () => root.classList.remove("intro", "play", "loaded");
+    (async () => {
+      await built;
+      await Promise.race([Promise.all([font, photo]), limit]);
+      await frame();
+      await frame();
+      if (scrollY > 80) return finish();
+      root.classList.add("play");
+      await photo;
+      root.classList.add("loaded");
+      const names = ["settle", "fade", "lift", "rise"];
+      const running = document.getAnimations().filter(a => names.includes(a.animationName));
+      await Promise.allSettled(running.map(a => a.finished));
+      finish();
+    })();
   })();
 </script>
 <div class="sheet" id="sheet">
@@ -129,12 +163,12 @@
     </div>
     <div class="context">
       <div class="dropdown">
-        <button id="edit" data-menu="locations" aria-expanded="false" aria-controls="locations"><svg aria-hidden="true"><use href="#pin"/></svg><span id="scope"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
+        <button id="edit" data-menu="locations" aria-expanded="false" aria-controls="locations"><svg aria-hidden="true"><use href="#pin"/></svg><span id="scope"></span><svg class="scope-arrow" aria-hidden="true"><use href="#down"/></svg></button>
       </div>
       <div id="duration">
-        <span id="pass-name"></span> ·
+        <span class="pass"><span id="pass-name"></span> ·</span>
         <div class="dropdown">
-          <button data-menu="trip" aria-expanded="false" aria-controls="trip"><span id="length"></span><svg aria-hidden="true"><use href="#down"/></svg></button>
+          <button data-menu="trip" aria-expanded="false" aria-controls="trip"><svg class="docked-icon" aria-hidden="true"><use href="#sun"/></svg><span id="length"></span><svg class="length-arrow" aria-hidden="true"><use href="#down"/></svg></button>
         </div>
         <span id="period"></span>
       </div>
@@ -145,7 +179,7 @@
         <button class="sort" data-menu="sortBy" aria-controls="sortBy" aria-expanded="false">
           <svg aria-hidden="true"><use href="#sort"/></svg>
           <span id="order">Best match</span>
-          <svg aria-hidden="true"><use href="#down"/></svg>
+          <svg class="order-arrow" aria-hidden="true"><use href="#down"/></svg>
         </button>
         <div class="menu" id="sortBy" role="group" aria-label="Rank by" hidden></div>
       </div>
@@ -165,10 +199,8 @@
 </footer>
 </div>
 <aside id="preview" aria-label="Date breakdown" hidden></aside>
-<dialog id="about" aria-labelledby="about-title">
-  <div class="pad">
-    <button class="close" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
-    <h2 id="about-title">How it works</h2>
+<template id="about">
+    <h2>How it works</h2>
     <p>Each date starts a trip of your chosen length. The tile’s color and the small score under the date average the resorts covered for the whole trip. Hover or select a date to compare resorts.</p>
     <p>Choosing a start month takes you there in the calendar and limits Cards to trips starting that month. Cards show up to 18 top trips, without overlapping dates at the same resort.</p>
     <h3>Best match</h3>
@@ -179,11 +211,13 @@
     <p>We use a snapshot of Open-Meteo forecasts for near dates and 20 winters of USDA SNOTEL data (2006–07 to 2025–26) for the rest. Historical snowfall is estimated from changes in snow water content near each resort.</p>
     <h3>Crowds &amp; access</h3>
     <p>Crowds are estimates based on day of week, holidays, resort type and snow. Pass limits and blackouts are examples based on past seasons. Confirm access with your pass provider.</p>
+</template>
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="chrome">
+    <button class="back" aria-label="Back" inert><svg aria-hidden="true"><use href="#back"/></svg></button>
+    <button class="close" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
   </div>
 </dialog>
-<dialog id="list" aria-labelledby="list-title"></dialog>
-<dialog id="breakdown" aria-labelledby="breakdown-title"></dialog>
-<dialog id="detail" aria-labelledby="detail-title"></dialog>
 <div id="dock" hidden></div>
 </body>
 </html>
